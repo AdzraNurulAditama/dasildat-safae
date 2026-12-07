@@ -52,20 +52,8 @@ if(isset($_POST['predict_csv'])){
             // UPLOAD FILE
             // =========================
             if(move_uploaded_file($tmp_name, $upload_path)){
-                // =========================
-// AUTO UPDATE MODEL
-// =========================
-
-        // Ganti dataset lama dengan dataset upload terbaru
-        copy(
-            $upload_path,
-            "dataset/latest_upload.csv"
-        );
-
-        // Retraining otomatis
-        $retrain_output = shell_exec(
-            "python retrain.py 2>&1"
-        );
+                // Dataset prediksi hanya dipakai untuk inferensi. Model dilatih
+                // terpisah dari dataset/xAPI-Edu-Data.csv melalui retrain.py.
 
                 // =========================
                 // JALANKAN PYTHON
@@ -276,64 +264,16 @@ if(isset($_POST['predict_csv'])){
                                 ?? '-'
                             );
 
-                            $prediction_result = $prediction;
-                            $algorithm = mysqli_real_escape_string($conn, $model);
-                            $user_id = $_SESSION['user_id'];
-                            
-                            mysqli_query($conn, "
-                                INSERT INTO history (
-                                user_id,
-                                age,
-                                gender,
-                                daily_gaming_hours,
-                                game_genre,
-                                primary_game,
-                                gaming_platform,
-                                sleep_hours,
-                                sleep_quality,
-                                sleep_disruption_frequency,
-                                continued_despite_problems,
-                                eye_strain,
-                                back_neck_pain,
-                                weight_change_kg,
-                                exercise_hours_weekly,
-                                social_isolation_score,
-                                face_to_face_social_hours_weekly,
-                                monthly_game_spending_usd,
-                                years_gaming,
-                                academic_work_performance,
-                                loss_of_other_interests,
-                                prediction_result,
-                                confidence,
-                                algorithm
-                                                            )
-                                VALUES (
-                                    '$user_id',
-                                    '$age',
-                                    '$gender',
-                                    '$daily_gaming_hours',
-                                    '$game_genre',
-                                    '$primary_game',
-                                    '$gaming_platform',
-                                    '$sleep_hours',
-                                    '$sleep_quality',
-                                    '$sleep_disruption_frequency',
-                                    '$continued_despite_problems',
-                                    '$eye_strain',
-                                    '$back_neck_pain',
-                                    '$weight_change_kg',
-                                    '$exercise_hours_weekly',
-                                    '$social_isolation_score',
-                                    '$face_to_face_social_hours_weekly',
-                                    '$monthly_game_spending_usd',
-                                    '$years_gaming',
-                                    '$academic_work_performance',
-                                    '$loss_of_other_interests',
-                                    '$prediction_result',
-                                    '$confidence',
-                                    '$algorithm'
-                                )
-                            ");
+                            $features = [];
+                            foreach (['gender','NationalITy','PlaceofBirth','StageID','GradeID','SectionID','Topic','Semester','Relation','raisedhands','VisITedResources','AnnouncementsView','Discussion','ParentAnsweringSurvey','ParentschoolSatisfaction','StudentAbsenceDays'] as $feature) {
+                                $features[$feature] = $row[$feature] ?? null;
+                            }
+                            $feature_json = json_encode($features, JSON_UNESCAPED_UNICODE);
+                            $confidence_value = is_numeric($confidence) ? (float)$confidence : null;
+                            $stmt = mysqli_prepare($conn, 'INSERT INTO education_history (user_id, features_json, prediction_result, confidence, algorithm) VALUES (?, ?, ?, ?, ?)');
+                            mysqli_stmt_bind_param($stmt, 'issds', $_SESSION['user_id'], $feature_json, $prediction, $confidence_value, $model);
+                            mysqli_stmt_execute($stmt);
+                            mysqli_stmt_close($stmt);
                         }
                     }
                 }
@@ -431,7 +371,7 @@ tailwind.config = {
                                     required>
 
                                 <option value="DT">Decision Tree</option>
-                                <option value="RF">SVM</option>
+                                <option value="SVM">SVM</option>
                                 <option value="KNN">K-Nearest Neighbor</option>
 
                             </select>
@@ -547,7 +487,7 @@ tailwind.config = {
                                         </th>
 
                                         <th class="px-5 py-3">
-                                            ADDICTION RISK STATUS
+                                            PREDICTED CLASS
                                         </th>
 
                                         <th class="px-5 py-3 text-right">
@@ -575,10 +515,10 @@ tailwind.config = {
 
                                         $badge = "bg-emerald-50 text-emerald-600 border-emerald-200";
 
-                                        if(str_contains(strtolower($prediction), 'high')){
+                                        if(str_contains(strtolower($prediction), 'H')){
                                             $badge = "bg-red-50 text-red-600 border-red-200";
                                         }
-                                        elseif(str_contains(strtolower($prediction), 'moderate')){
+                                        elseif(str_contains(strtolower($prediction), 'M')){
                                             $badge = "bg-amber-50 text-amber-600 border-amber-200";
                                         }
                                     ?>
