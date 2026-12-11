@@ -8,88 +8,50 @@ import joblib
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 MODEL_DIR = os.path.join(BASE_DIR, "models")
 
-FEATURES = [
-    "gender",
-    "NationalITy",
-    "PlaceofBirth",
-    "StageID",
-    "GradeID",
-    "SectionID",
-    "Topic",
-    "Semester",
-    "Relation",
-    "raisedhands",
-    "VisITedResources",
-    "AnnouncementsView",
-    "Discussion",
-    "ParentAnsweringSurvey",
-    "ParentschoolSatisfaction",
-    "StudentAbsenceDays"
-]
+MODEL_PATHS = {
+    "DT": "Education_pipeline_DT.sav",
+    "KNN": "Education_pipeline_KNN.sav",
+    "SVM": "Education_pipeline_SVM.sav"
+}
 
 
 def load_dataset(file_path):
-    extension = os.path.splitext(file_path)[1].lower()
+    ext = os.path.splitext(file_path)[1].lower()
 
-    if extension == ".csv":
+    if ext == ".csv":
         try:
             return pd.read_csv(file_path)
         except UnicodeDecodeError:
             return pd.read_csv(file_path, encoding="latin1")
 
-    elif extension in [".xlsx", ".xls"]:
+    if ext in [".xlsx", ".xls"]:
         return pd.read_excel(file_path)
 
-    else:
-        raise ValueError(
-            "Format file tidak didukung. Gunakan CSV, XLSX, atau XLS."
-        )
+    raise ValueError("Format dataset harus CSV, XLSX, atau XLS.")
 
 
 def predict_batch(model_code, file_path):
     model_code = model_code.upper()
 
-    if model_code not in ["DT", "KNN", "SVM"]:
+    if model_code not in MODEL_PATHS:
         raise ValueError("Model harus DT, KNN, atau SVM.")
 
-    model_path = os.path.join(
-        MODEL_DIR,
-        f"Education_pipeline_{model_code}.sav"
-    )
+    model_path = os.path.join(MODEL_DIR, MODEL_PATHS[model_code])
 
     if not os.path.exists(model_path):
-        raise FileNotFoundError(
-            f"Model {model_code} tidak ditemukan. "
-            "Jalankan retrain.py terlebih dahulu."
-        )
+        raise FileNotFoundError(f"Model tidak ditemukan: {model_path}")
 
     if not os.path.exists(file_path):
-        raise FileNotFoundError("File dataset tidak ditemukan.")
+        raise FileNotFoundError("Dataset tidak ditemukan.")
 
     model = joblib.load(model_path)
     df = load_dataset(file_path)
 
-    missing_columns = [
-        column for column in FEATURES
-        if column not in df.columns
-    ]
-
-    if missing_columns:
-        raise ValueError(
-            "Kolom berikut belum tersedia: "
-            + ", ".join(missing_columns)
-        )
-
     if df.empty:
-        raise ValueError("Dataset tidak memiliki data.")
+        raise ValueError("Dataset kosong.")
 
-    X = df[FEATURES].copy()
-
-    if X.isnull().any().any():
-        raise ValueError(
-            "Dataset memiliki nilai kosong. "
-            "Periksa kembali data sebelum prediksi."
-        )
+    # Hilangkan kolom target jika tersedia
+    X = df.drop(columns=["Class"], errors="ignore")
 
     predictions = model.predict(X)
 
@@ -101,13 +63,11 @@ def predict_batch(model_code, file_path):
 
     results = []
 
-    for index, prediction in enumerate(predictions):
-        row = X.iloc[index].to_dict()
-
-        confidence = confidences[index]
+    for i, prediction in enumerate(predictions):
+        confidence = confidences[i]
 
         results.append({
-            "data": row,
+            "data": df.iloc[i].to_dict(),
             "prediction": str(prediction),
             "confidence": (
                 round(float(confidence), 2)
@@ -125,15 +85,14 @@ if __name__ == "__main__":
                 "Penggunaan: python predict.py MODEL FILE_DATASET"
             )
 
-        model_code = sys.argv[1]
-        file_path = sys.argv[2]
+        results = predict_batch(sys.argv[1], sys.argv[2])
 
-        results = predict_batch(model_code, file_path)
-
-        print(json.dumps(results, ensure_ascii=False))
+        print(json.dumps(
+            results,
+            ensure_ascii=False,
+            default=str
+        ))
 
     except Exception as error:
-        print(json.dumps({
-            "error": str(error)
-        }, ensure_ascii=False))
+        print(json.dumps({"error": str(error)}, ensure_ascii=False))
         sys.exit(1)
