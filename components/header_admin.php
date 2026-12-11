@@ -95,7 +95,7 @@
 
         <a class="navbar-brand fw-bold" href="../admin/dashboard.php">
             <i class="bi bi-layers-fill"></i> 
-            MindTrack <span class="brand-highlight">Admin</span>
+           Learnlytics <span class="brand-highlight">Admin</span>
         </a>
 
         <button class="navbar-toggler"

@@ -1,201 +1,199 @@
 <?php
-if(session_status() === PHP_SESSION_NONE){
+if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
+
 include 'config/database.php';
 
-/* =========================================================================
-   DYNAMIC DATASET ANALYTICS PARSER (Live Reading langsung dari file CSV)
-   ========================================================================= */
-$csv_file_path = 'Gaming and Mental Health.csv';
+/* =========================================================
+   DATASET ANALYTICS - xAPI EDUCATIONAL DATA
+   ========================================================= */
 
-$total_records = 0;
-$total_features = 0;
-$high_severe_count = 0;
-$total_spending = 0;
-$total_gaming_hours = 0;
-$genre_distribution = [];
+$possible_paths = [
+    __DIR__ . '/dataset/xAPI-Edu-Data.csv',
+    __DIR__ . '/xAPI-Edu-Data.csv'
+];
 
-if (file_exists($csv_file_path)) {
-    if (($handle = fopen($csv_file_path, "r")) !== FALSE) {
-        $headers = fgetcsv($handle, 1000, ",");
-        if ($headers !== FALSE) {
-            $total_features = count($headers); 
-        }
-        
-        while (($data = fgetcsv($handle, 1000, ",")) !== FALSE) {
-            $total_records++;
-            $total_gaming_hours += (float)($data[3] ?? 0);
-            
-            $genre = trim($data[4] ?? 'Unknown');
-            if(!empty($genre)) {
-                $genre_distribution[$genre] = ($genre_distribution[$genre] ?? 0) + 1;
-            }
-            
-            $total_spending += (float)($data[24] ?? 0);
-            
-            $risk_label = strtolower(trim($data[26] ?? ''));
-            if ($risk_label === 'high' || $risk_label === 'severe') {
-                $high_severe_count++;
-            }
-        }
-        fclose($handle);
+$csv_file_path = null;
+foreach ($possible_paths as $path) {
+    if (file_exists($path)) {
+        $csv_file_path = $path;
+        break;
     }
 }
 
-if($total_records === 0) {
-    $total_records = 1000;
-    $total_features = 27;
-    $risk_percentage = 34.5;
-    $avg_spending = 105.2;
-    $avg_gaming_hours = 6.4;
-    $top_genres = ['FPS', 'MOBA', 'RPG'];
-} else {
-    $risk_percentage = round(($high_severe_count / $total_records) * 100, 1);
-    $avg_spending = round(($total_spending / $total_records), 2);
-    $avg_gaming_hours = round(($total_gaming_hours / $total_records), 1);
-    arsort($genre_distribution);
-    $top_genres = array_slice(array_keys($genre_distribution), 0, 3);
+$total_records = 0;
+$total_features = 16;
+$class_distribution = ['L' => 0, 'M' => 0, 'H' => 0];
+$topic_distribution = [];
+$total_raisedhands = 0;
+$total_visited_resources = 0;
+$total_discussion = 0;
+
+if ($csv_file_path !== null && ($handle = fopen($csv_file_path, "r")) !== false) {
+    $headers = fgetcsv($handle, 0, ",");
+    if ($headers !== false) {
+        $headers[0] = preg_replace('/^\xEF\xBB\xBF/', '', $headers[0]);
+        $headers = array_map('trim', $headers);
+        $total_features = count(array_diff($headers, ['Class']));
+
+        while (($data = fgetcsv($handle, 0, ",")) !== false) {
+            if (count($data) !== count($headers)) continue;
+            $row = array_combine($headers, $data);
+            if ($row === false) continue;
+
+            $total_records++;
+            $class = strtoupper(trim($row['Class'] ?? ''));
+            if (isset($class_distribution[$class])) $class_distribution[$class]++;
+
+            $topic = trim($row['Topic'] ?? '');
+            if ($topic !== '') {
+                $topic_distribution[$topic] = ($topic_distribution[$topic] ?? 0) + 1;
+            }
+
+            $total_raisedhands += (float)($row['raisedhands'] ?? 0);
+            $total_visited_resources += (float)($row['VisITedResources'] ?? 0);
+            $total_discussion += (float)($row['Discussion'] ?? 0);
+        }
+    }
+    fclose($handle);
 }
 
-include 'components/header.php'; 
+$avg_raisedhands = $total_records > 0 ? round($total_raisedhands / $total_records, 1) : 0;
+$avg_visited_resources = $total_records > 0 ? round($total_visited_resources / $total_records, 1) : 0;
+$avg_discussion = $total_records > 0 ? round($total_discussion / $total_records, 1) : 0;
+
+arsort($topic_distribution);
+$top_topics = array_slice(array_keys($topic_distribution), 0, 3);
+$class_labels = ['L' => 'Low', 'M' => 'Middle', 'H' => 'High'];
+
+include 'components/header.php';
 ?>
 
 <script src="https://cdn.tailwindcss.com"></script>
 <script>
-  tailwind.config = {
+tailwind.config = {
     important: '#tailwind-scope',
-    corePlugins: {
-      preflight: false,
-    }
-  }
+    corePlugins: { preflight: false }
+};
 </script>
 <link href="https://unpkg.com/aos@2.3.1/dist/aos.css" rel="stylesheet">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
 
-<div id="tailwind-scope" class="text-slate-800 antialiased selection:bg-purple-200 selection:text-purple-900" style="font-family: 'Plus Jakarta Sans', sans-serif; display: block; clear: both;">
-    
-    <section class="relative min-h-[95vh] flex items-center pt-[14rem] pb-24 overflow-hidden" style="display: flex; align-items: center;">
+<div id="tailwind-scope" class="text-slate-800 antialiased"
+     style="font-family:'Plus Jakarta Sans',sans-serif;display:block;clear:both;">
+
+    <!-- HERO -->
+    <section class="hero-section relative min-h-[95vh] flex items-center pt-[14rem] pb-24 overflow-hidden">
         <div class="max-w-7xl mx-auto px-6 w-full relative z-10">
-            <div class="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-start">
-                
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-center">
+
                 <div class="lg:col-span-7 space-y-6" data-aos="fade-right" data-aos-duration="1000">
-                    <div class="inline-flex items-center gap-2.5 px-4 py-2 rounded-full bg-purple-100 border border-purple-200 text-xs font-bold tracking-widest text-purple-700 uppercase font-mono shadow-sm">
-                        <span class="w-2 h-2 rounded-full bg-purple-500 shadow-[0_0_8px_#a855f7] animate-pulse"></span>
-                        ⚡ Neural Network Engine v2.4
+                    <div class="hero-badge inline-flex items-center gap-2.5 px-4 py-2 rounded-full text-xs font-bold tracking-widest uppercase font-mono">
+                        <span class="w-2 h-2 rounded-full bg-sky-400 animate-pulse"></span>
+                        Academic Performance Prediction
                     </div>
 
-                    <h1 class="text-4xl md:text-6xl font-black tracking-tight leading-[1.2] text-slate-900 m-0 font-extrabold" 
-                        style="font-size: clamp(2.5rem, 5vw, 4.2rem) !important; font-weight: 900 !important; line-height: 1.2 !important; color: #0f172a !important; letter-spacing: -0.04em !important; margin: 0 !important;">
-                        Mendekode Ketimpangan & <br>
-                        <span style="background: linear-gradient(135deg, #0284c7 0%, #9333ea 50%, #db2777 100%) !important; -webkit-background-clip: text !important; -webkit-text-fill-color: transparent !important; display: inline-block !important;">
-                            Risiko Kecanduan Game
-                        </span>
+                    <h1 class="text-4xl md:text-6xl font-black tracking-tight leading-[1.2] m-0 hero-title">
+                        Mengenali Pola<br>
+                        <span>Performa Akademik Siswa</span>
                     </h1>
 
-                    <p class="text-slate-600 text-base md:text-lg max-w-xl leading-relaxed m-0">
-                        Platform analitik pintar untuk mendeteksi kecanduan game dan memantau kesehatan mental kamu. Lewat kalkulasi algoritma modern, semua pola kebiasaan dan kualitas tidur kamu bisa dianalisis secara real-time!
+                    <p class="text-base md:text-lg max-w-xl leading-relaxed m-0 hero-description">
+                        Sistem prediksi berbasis machine learning untuk mengklasifikasikan performa akademik siswa ke dalam kategori Low, Middle, dan High berdasarkan karakteristik serta aktivitas belajar di sekolah.
                     </p>
 
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
-                        <div class="p-5 rounded-2xl border border-slate-200 bg-white/60 space-y-2 hover:border-purple-300 hover:shadow-md transition-all duration-300" style="backdrop-filter: blur(8px);">
-                            <div class="text-xl">📊 <span class="text-xs font-mono text-purple-600 font-bold ml-1">[ CROSS_MATRIX ]</span></div>
-                            <h4 class="text-sm font-bold text-slate-900 m-0">Analisis Multivariat</h4>
-                            <p class="text-xs text-slate-500 leading-relaxed m-0">Memeriksa hubungan antara durasi main game, jam tidur, sampai pengaruhnya ke performa kerja atau kuliah kamu.</p>
+                        <div class="hero-info-card p-5 rounded-2xl space-y-2">
+                            <div class="text-xl">📊 <span class="text-xs font-mono text-sky-300 font-bold ml-1">[ LEARNING_ACTIVITY ]</span></div>
+                            <h4 class="text-sm font-bold m-0">Analisis Aktivitas Belajar</h4>
+                            <p class="text-xs leading-relaxed m-0">Menganalisis aktivitas siswa seperti jumlah mengangkat tangan, kunjungan ke sumber belajar, dan partisipasi diskusi.</p>
                         </div>
-                        <div class="p-5 rounded-2xl border border-slate-200 bg-white/60 space-y-2 hover:border-pink-300 hover:shadow-md transition-all duration-300" style="backdrop-filter: blur(8px);">
-                            <div class="text-xl">🧬 <span class="text-xs font-mono text-pink-600 font-bold ml-1">[ BIO_VECTORS ]</span></div>
-                            <h4 class="text-sm font-bold text-slate-900 m-0">Arsitektur Perilaku</h4>
-                            <p class="text-xs text-slate-500 leading-relaxed m-0">Memproses <?= $total_features; ?> variabel penting, termasuk gejala kecemasan (*withdrawal*) dan hilangnya minat pada hobi lain.</p>
+                        <div class="hero-info-card p-5 rounded-2xl space-y-2">
+                            <div class="text-xl">🧠 <span class="text-xs font-mono text-indigo-300 font-bold ml-1">[ ML_CLASSIFICATION ]</span></div>
+                            <h4 class="text-sm font-bold m-0">Klasifikasi Performa</h4>
+                            <p class="text-xs leading-relaxed m-0">Menggunakan model machine learning untuk memprediksi kategori performa akademik berdasarkan data siswa.</p>
                         </div>
                     </div>
 
                     <div class="flex items-center gap-4 pt-2 flex-wrap">
-                        <?php if(isset($_SESSION['user_id'])): ?>
-                            <a href="predict_manual.php" class="inline-flex items-center justify-center px-8 py-4 rounded-2xl bg-gradient-to-r from-sky-400 via-purple-500 to-pink-500 text-white font-black text-sm tracking-wider uppercase shadow-lg shadow-purple-500/30 hover:translate-y-[-4px] active:scale-[0.98] transition-all duration-300 text-decoration-none group" style="border: none !important; color: #ffffff !important;">
-                                🚀 Coba Prediksi
-                            </a>
+                        <?php if (isset($_SESSION['user_id'])): ?>
+                            <a href="predict_manual.php" class="primary-button">🚀 Coba Prediksi</a>
                         <?php else: ?>
-                            <a href="register.php" class="inline-flex items-center justify-center px-8 py-4 rounded-2xl bg-gradient-to-r from-sky-400 via-purple-500 to-pink-500 text-white font-black text-sm tracking-wider uppercase shadow-lg shadow-purple-500/30 hover:translate-y-[-4px] active:scale-[0.98] transition-all duration-300 text-decoration-none group" style="border: none !important; color: #ffffff !important;">
-                                🔐 Buat Akun Baru
-                            </a>
+                            <a href="register.php" class="primary-button">🔐 Buat Akun Baru</a>
                         <?php endif; ?>
-
-                        <a href="predict_csv.php" class="inline-flex items-center justify-center px-8 py-4 rounded-2xl bg-white border border-slate-200 hover:border-purple-300 text-purple-700 font-bold text-sm tracking-wider uppercase hover:bg-purple-50 hover:translate-y-[-4px] active:scale-[0.98] transition-all duration-300 text-decoration-none" style="color: #7e22ce !important; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);">
-                            📁 Upload File Excel atau CSV
-                        </a>
+                        <a href="predict_csv.php" class="secondary-button">📁 Upload Dataset CSV</a>
                     </div>
                 </div>
 
+                <!-- MONITOR -->
                 <div class="lg:col-span-5 w-full" data-aos="fade-left" data-aos-duration="1000">
-                    <div class="border border-slate-200 rounded-[32px] overflow-hidden shadow-2xl shadow-slate-200/50 transition-all duration-500 hover:border-purple-300 group/panel" style="background-color: rgba(255, 255, 255, 0.85); backdrop-filter: blur(24px);">
-                        
-                        <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between" style="background-color: rgba(248, 250, 252, 0.8);">
+                    <div class="monitor-card rounded-[32px] overflow-hidden">
+                        <div class="monitor-topbar px-6 py-4 flex items-center justify-between">
                             <div class="flex gap-2">
                                 <span class="w-2.5 h-2.5 rounded-full bg-[#ff5f56]"></span>
                                 <span class="w-2.5 h-2.5 rounded-full bg-[#ffbd2e]"></span>
                                 <span class="w-2.5 h-2.5 rounded-full bg-[#27c93f]"></span>
                             </div>
-                            <span class="font-mono text-[10px] tracking-widest text-slate-400 font-bold">⚙️ SYSTEM_MATRICES_MONITOR.LOG</span>
+                            <span class="font-mono text-[10px] tracking-widest font-bold">STUDENT_PERFORMANCE_MONITOR</span>
                         </div>
 
                         <div class="p-6 md:p-8 space-y-6">
-                            
-                            <div class="grid grid-cols-2 gap-4">
-                                <div class="relative h-28 rounded-2xl overflow-hidden group/img shadow-sm border border-slate-200">
-                                    <img src="assets/images/Nintendo.jpg" class="w-full h-full object-cover group-hover/img:scale-105 transition-transform duration-500 opacity-80" alt="Gaming Analytics">
-                                    <div class="absolute inset-0 bg-gradient-to-t from-slate-900/80 via-slate-900/20 to-transparent"></div>
-                                    <div class="absolute bottom-3 left-4">
-                                        <small class="text-[9px] uppercase tracking-wider text-sky-300 font-mono block">💠 Jalur Aktif</small>
-                                        <p class="text-xs font-bold text-white m-0">Somatic Stream</p>
-                                    </div>
-                                </div>
-                                <div class="relative h-28 rounded-2xl overflow-hidden group/img shadow-sm border border-slate-200">
-                                    <img src="assets/images/mental-health.webp" class="w-full h-full object-cover group-hover/img:scale-105 transition-transform duration-500 opacity-80" alt="Mental Health Analytics">
-                                    <div class="absolute inset-0 bg-gradient-to-t from-slate-900/80 via-slate-900/20 to-transparent"></div>
-                                    <div class="absolute bottom-3 left-4">
-                                        <small class="text-[9px] uppercase tracking-wider text-pink-300 font-mono block">🗲 Log Valid</small>
-                                        <p class="text-xs font-bold text-white m-0">Psychometrics</p>
-                                    </div>
-                                </div>
-                            </div>
-
                             <div class="space-y-4">
-                                <div class="space-y-1.5">
-                                    <div class="flex justify-between text-xs font-mono tracking-wide text-slate-500">
-                                        <span>💎 DECISION TREE CLASSIFIER ACCURACY</span>
-                                        <span class="text-sky-600 font-bold">98.0%</span>
-                                    </div>
-                                    <div class="h-2 rounded-full bg-slate-100 overflow-hidden"><div class="h-full rounded-full bg-gradient-to-r from-purple-500 to-sky-400 shadow-[0_0_12px_rgba(56,189,248,0.2)]" style="width: 98.2%;"></div></div>
+                                <div class="flex items-center justify-between">
+                                    <h3 class="text-sm font-bold m-0">Distribusi Kategori Performa</h3>
+                                    <span class="text-[10px] font-mono">TARGET: CLASS</span>
                                 </div>
-                                <div class="space-y-1.5">
-                                    <div class="flex justify-between text-xs font-mono tracking-wide text-slate-500">
-                                        <span>🧬 SUPPORT VECTOR MACHINE (SVM) CLASSIFIER</span>
-                                        <span class="text-indigo-600 font-bold">98.0%</span>
+                                <?php
+                                $class_colors = [
+                                    'L' => ['text' => 'text-rose-300', 'bar' => 'bg-rose-400'],
+                                    'M' => ['text' => 'text-amber-300', 'bar' => 'bg-amber-400'],
+                                    'H' => ['text' => 'text-emerald-300', 'bar' => 'bg-emerald-400']
+                                ];
+                                foreach ($class_labels as $code => $label):
+                                    $percentage = $total_records > 0 ? ($class_distribution[$code] / $total_records) * 100 : 0;
+                                ?>
+                                    <div class="space-y-1.5">
+                                        <div class="flex justify-between text-xs font-mono tracking-wide monitor-muted">
+                                            <span><?= $code; ?> - <?= $label; ?></span>
+                                            <span class="<?= $class_colors[$code]['text']; ?> font-bold"><?= number_format($percentage, 1); ?>%</span>
+                                        </div>
+                                        <div class="h-2 rounded-full monitor-track overflow-hidden">
+                                            <div class="h-full rounded-full <?= $class_colors[$code]['bar']; ?>" style="width:<?= $percentage; ?>%;"></div>
+                                        </div>
                                     </div>
-                                    <div class="h-2 rounded-full bg-slate-100 overflow-hidden"><div class="h-full rounded-full bg-gradient-to-r from-purple-500 to-indigo-400 shadow-[0_0_12px_rgba(129,140,248,0.2)]" style="width: 98%;"></div></div>
-                                </div>
-                                <div class="space-y-1.5">
-                                    <div class="flex justify-between text-xs font-mono tracking-wide text-slate-500">
-                                        <span>⚠️ K-Nearest Neighbors</span>
-                                        <span class="text-indigo-600 font-bold">86.0%</span>
-                                    </div>
-                                    <div class="h-2 rounded-full bg-slate-100 overflow-hidden"><div class="h-full rounded-full bg-gradient-to-r from-purple-500 to-indigo-400 shadow-[0_0_12px_rgba(129,140,248,0.2)]" style="width: 86%;"></div></div>
-                                </div>
+                                <?php endforeach; ?>
                             </div>
 
-                            <div class="p-4 rounded-xl border border-purple-100 bg-purple-50 flex items-center justify-between gap-4 shadow-sm">
+                            <div class="monitor-highlight p-4 rounded-xl flex items-center justify-between gap-4">
                                 <div class="space-y-1">
-                                    <span class="font-mono text-[9px] font-bold text-purple-600 tracking-widest uppercase block">👑 Genre Paling Banyak Di Dataset</span>
-                                    <h4 class="text-xs font-bold text-slate-900 mb-1"><?= implode(', ', $top_genres); ?></h4>
+                                    <span class="font-mono text-[9px] font-bold tracking-widest uppercase block">📚 Topik Pelajaran</span>
+                                    <h4 class="text-xs font-bold mb-1"><?= !empty($top_topics) ? htmlspecialchars(implode(', ', $top_topics)) : 'Belum tersedia'; ?></h4>
                                 </div>
                                 <div class="text-right flex-shrink-0">
-                                    <span class="text-[10px] font-mono block text-slate-500">⏳ Rata-rata Main</span>
-                                    <span class="text-xs font-bold text-amber-600 font-mono"><?= $avg_gaming_hours; ?> jam/hari</span>
+                                    <span class="text-[10px] font-mono block">🙋 Rata-rata</span>
+                                    <span class="text-xs font-bold font-mono"><?= $avg_raisedhands; ?> kali</span>
                                 </div>
                             </div>
+
+                            <div class="grid grid-cols-2 gap-3">
+                                <div class="monitor-stat p-4 rounded-xl">
+                                    <span class="text-[10px] font-mono block mb-1">VISITED RESOURCES</span>
+                                    <span class="text-xl font-black"><?= $avg_visited_resources; ?></span>
+                                    <span class="text-[10px] block">Rata-rata kunjungan</span>
+                                </div>
+                                <div class="monitor-stat p-4 rounded-xl">
+                                    <span class="text-[10px] font-mono block mb-1">DISCUSSION</span>
+                                    <span class="text-xl font-black"><?= $avg_discussion; ?></span>
+                                    <span class="text-[10px] block">Rata-rata diskusi</span>
+                                </div>
+                            </div>
+
+                            <?php if ($total_records === 0): ?>
+                                <p class="text-xs text-amber-300 m-0">Dataset belum ditemukan. Statistik akan ditampilkan setelah file CSV tersedia.</p>
+                            <?php endif; ?>
                         </div>
                     </div>
                 </div>
@@ -204,289 +202,413 @@ include 'components/header.php';
         </div>
     </section>
 
-    <section id="models-overview" class="py-24 border-t border-slate-200 relative block bg-white/50">
+    <!-- DATASET OVERVIEW -->
+    <section id="models-overview" class="dataset-section py-24 relative block">
         <div class="max-w-7xl mx-auto px-6">
-            
+
             <div class="text-center mb-16 space-y-3" data-aos="fade-up">
-                <span class="inline-block px-3 py-1 rounded-full bg-purple-50 border border-purple-100 text-[10px] font-bold tracking-widest text-purple-600 font-mono uppercase">🔮 Inteligensia Database</span>
-                <h2 class="text-3xl md:text-5xl font-black text-slate-900 m-0 tracking-tight">Statistik Riwayat Real-Time</h2>
-                <p class="text-slate-600 text-sm md:text-base max-w-xl mx-auto leading-relaxed">Hasil ekstraksi otomatis dari seluruh data mentah berkas dataset yang berhasil di-load oleh sistem.</p>
+                <span class="section-badge">📚 Educational Dataset</span>
+                <h2 class="section-title text-3xl md:text-5xl font-black m-0 tracking-tight">Mengenal Dataset</h2>
+                <p class="section-description text-sm md:text-base max-w-2xl mx-auto leading-relaxed">
+                    Dataset yang digunakan sebagai sumber data untuk proses analisis dan klasifikasi performa akademik siswa.
+                </p>
             </div>
 
-            <div class="bg-white border border-slate-200 rounded-[2rem] p-10 md:p-14 mb-16 shadow-lg shadow-slate-200/50" data-aos="fade-up" data-aos-delay="50">
+            <!-- DESCRIPTION -->
+            <div class="content-panel rounded-[2rem] p-8 md:p-14 mb-16" data-aos="fade-up" data-aos-delay="50">
                 <div class="mb-10">
-                    <span class="inline-block px-4 py-2 rounded-full bg-slate-100 border border-slate-200 text-slate-700 text-xs font-bold uppercase tracking-widest mb-4">
-                        📚 Tentang Dataset
-                    </span>
-                    <h2 class="text-3xl md:text-4xl font-black text-slate-900 mb-6">Penjelasan Dataset Utama</h2>
-                    <p class="text-slate-600 leading-relaxed text-lg max-w-5xl m-0">
-                        Dataset <b class="text-slate-900">Gaming and Mental Health</b> ini bersumber dari hasil pengumpulan data responden dengan total 1.000 rekaman (records). Dataset ini digunakan untuk menggambarkan hubungan antara kebiasaan bermain game dan kondisi kesehatan mental. Berbagai variabel yang berkaitan dengan aktivitas bermain game, pola hidup, serta kondisi psikologis dianalisis secara bersamaan sehingga dapat memberikan gambaran yang lebih menyeluruh mengenai tingkat risiko kecanduan bermain game. Untuk memudahkan analisis, variabel-variabel tersebut dikelompokkan ke dalam beberapa kategori utama, yaitu:
-                
-            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-
-                <div class="p-6 rounded-2xl bg-slate-50 border border-slate-100 hover:border-indigo-300 transition-colors">
-                    <div class="text-3xl mb-3">🎮</div>
-                    <h3 class="font-bold text-slate-900 text-lg mb-2">Klaster Aktivitas Gaming</h3>
-                    <p class="text-sm text-slate-600 leading-relaxed m-0">
-                        Berisi data yang menggambarkan kebiasaan bermain game responden, seperti durasi bermain per hari, genre game yang dimainkan, platform yang digunakan, lama pengalaman bermain, serta rata-rata pengeluaran untuk game setiap bulan.
+                    <span class="soft-badge mb-4">📖 Tentang Dataset</span>
+                    <h2 class="text-3xl md:text-4xl font-black mb-6">xAPI-Edu-Data</h2>
+                    <p class="leading-relaxed text-lg max-w-5xl m-0">
+                        Dataset <b>xAPI-Edu-Data</b> berisi informasi mengenai karakteristik siswa, latar belakang keluarga, serta aktivitas siswa selama proses pembelajaran. Data tersebut digunakan untuk mempelajari pola keterlibatan siswa dalam kegiatan belajar dan mengklasifikasikan performa akademik mereka berdasarkan atribut yang tersedia.
                     </p>
                 </div>
 
-                <div class="p-6 rounded-2xl bg-slate-50 border border-slate-100 hover:border-sky-300 transition-colors">
-                    <div class="text-3xl mb-3">🩺</div>
-                    <h3 class="font-bold text-slate-900 text-lg mb-2">Klaster Kondisi Fisik</h3>
-                    <p class="text-sm text-slate-600 leading-relaxed m-0">
-                        Mencakup berbagai indikator kesehatan fisik yang dapat dipengaruhi oleh aktivitas bermain game, seperti kualitas tidur, gangguan tidur, kelelahan mata, nyeri pada leher atau punggung, serta perubahan berat badan.
-                    </p>
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    <div class="info-card p-6 rounded-2xl"><div class="text-3xl mb-3">👤</div><h3 class="font-bold text-lg mb-2">Identitas dan Demografi</h3><p class="text-sm leading-relaxed m-0">Berisi informasi karakteristik siswa seperti gender, kewarganegaraan, tempat lahir, serta tingkat pendidikan yang sedang ditempuh.</p></div>
+                    <div class="info-card p-6 rounded-2xl"><div class="text-3xl mb-3">🏫</div><h3 class="font-bold text-lg mb-2">Informasi Akademik</h3><p class="text-sm leading-relaxed m-0">Mencakup informasi pembelajaran seperti tingkat kelas, kelompok kelas, mata pelajaran, semester, dan hubungan siswa dengan orang tua.</p></div>
+                    <div class="info-card p-6 rounded-2xl"><div class="text-3xl mb-3">📚</div><h3 class="font-bold text-lg mb-2">Aktivitas Pembelajaran</h3><p class="text-sm leading-relaxed m-0">Menggambarkan keterlibatan siswa melalui jumlah mengangkat tangan, kunjungan sumber belajar, melihat pengumuman, dan aktivitas diskusi.</p></div>
+                    <div class="info-card p-6 rounded-2xl"><div class="text-3xl mb-3">👨‍👩‍👧</div><h3 class="font-bold text-lg mb-2">Dukungan Orang Tua</h3><p class="text-sm leading-relaxed m-0">Berisi informasi keterlibatan orang tua dalam pendidikan siswa, seperti pengisian survei dan tingkat kepuasan terhadap sekolah.</p></div>
+                    <div class="info-card p-6 rounded-2xl"><div class="text-3xl mb-3">📅</div><h3 class="font-bold text-lg mb-2">Kehadiran Siswa</h3><p class="text-sm leading-relaxed m-0">Menunjukkan kategori jumlah ketidakhadiran siswa yang dikelompokkan menjadi di bawah tujuh hari dan di atas tujuh hari.</p></div>
+                    <div class="info-card p-6 rounded-2xl"><div class="text-3xl mb-3">🎯</div><h3 class="font-bold text-lg mb-2">Target Prediksi</h3><p class="text-sm leading-relaxed m-0">Atribut <b>Class</b> menjadi target klasifikasi yang terdiri dari tiga kategori, yaitu Low (L), Middle (M), dan High (H).</p></div>
                 </div>
-
-                <div class="p-6 rounded-2xl bg-slate-50 border border-slate-100 hover:border-pink-300 transition-colors">
-                    <div class="text-3xl mb-3">🧠</div>
-                    <h3 class="font-bold text-slate-900 text-lg mb-2">Klaster Psikologis</h3>
-                    <p class="text-sm text-slate-600 leading-relaxed m-0">
-                        Berisi variabel yang berkaitan dengan kondisi mental dan perilaku responden, seperti suasana hati, tingkat stres, kecenderungan bermain secara berlebihan, serta berkurangnya minat terhadap aktivitas lain di luar game.
-                    </p>
-                </div>
-
-                <div class="p-6 rounded-2xl bg-slate-50 border border-slate-100 hover:border-amber-300 transition-colors">
-                    <div class="text-3xl mb-3">👥</div>
-                    <h3 class="font-bold text-slate-900 text-lg mb-2">Klaster Sosial dan Produktivitas</h3>
-                    <p class="text-sm text-slate-600 leading-relaxed m-0">
-                        Menggambarkan dampak aktivitas bermain game terhadap kehidupan sehari-hari, termasuk interaksi sosial, produktivitas, performa akademik atau pekerjaan, serta keseimbangan waktu antara bermain dan aktivitas lainnya.
-                    </p>
-                </div>
-
-                <div class="p-6 rounded-2xl bg-slate-50 border border-slate-100 hover:border-emerald-300 transition-colors lg:col-span-2">
-                    <div class="text-3xl mb-3">🎯</div>
-                    <h3 class="font-bold text-slate-900 text-lg mb-2">Klaster Target Prediksi</h3>
-                    <p class="text-sm text-slate-600 leading-relaxed m-0">
-                        Klaster ini berisi variabel target <b>gaming_addiction_risk_level</b> yang terdiri dari kategori Low, Moderate, High, dan Severe. Variabel ini digunakan sebagai label yang akan diprediksi oleh model machine learning berdasarkan pola dari seluruh fitur yang tersedia pada dataset.
-                    </p>
-                </div>
-
-            </div>
-                        </div>
-
-                <!-- ALGORITMA YANG DIGUNAKAN -->
-<div class="bg-white border border-slate-200 rounded-[2rem] p-10 md:p-14 mb-16 shadow-lg shadow-slate-200/50">
-
-    <div class="text-center mb-12">
-        <span class="inline-block px-4 py-2 rounded-full bg-purple-50 border border-purple-100 text-purple-600 text-xs font-bold uppercase tracking-widest">
-            🤖 Machine Learning
-        </span>
-
-        <h2 class="text-3xl md:text-4xl font-black text-slate-900 mt-4 mb-4">
-            Algoritma yang Digunakan
-        </h2>
-
-        <p class="text-slate-600 max-w-3xl mx-auto">
-            Sistem ini menggunakan tiga algoritma machine learning untuk
-            mempelajari pola dari data pemain game dan memprediksi tingkat
-            risiko kecanduan game.
-        </p>
-    </div>
-
-    <div class="grid md:grid-cols-3 gap-6">
-
-        <div class="p-6 rounded-2xl bg-slate-50 border border-slate-100">
-            <div class="text-3xl mb-3">🌳</div>
-            <h3 class="font-bold text-lg mb-3">Decision Tree</h3>
-            <p class="text-sm text-slate-600 leading-relaxed">
-                Decision Tree bekerja seperti pohon keputusan. Algoritma ini
-                membuat serangkaian pertanyaan berdasarkan data pengguna,
-                kemudian mengikuti cabang-cabang keputusan hingga menghasilkan
-                prediksi tingkat risiko kecanduan game.
-            </p>
-        </div>
-
-        <div class="p-6 rounded-2xl bg-slate-50 border border-slate-100">
-            <div class="text-3xl mb-3">📏</div>
-            <h3 class="font-bold text-lg mb-3">Support Vector Machine (SVM)</h3>
-            <p class="text-sm text-slate-600 leading-relaxed">
-                SVM bekerja dengan mencari batas pemisah terbaik antara kelompok
-                pengguna yang memiliki tingkat risiko berbeda. Dengan cara ini,
-                sistem dapat mengenali pola yang membedakan pengguna berisiko
-                rendah dan tinggi.
-            </p>
-        </div>
-
-                    <div class="p-6 rounded-2xl bg-slate-50 border border-slate-100">
-                        <div class="text-3xl mb-3">👥</div>
-                        <h3 class="font-bold text-lg mb-3">K-Nearest Neighbor (KNN)</h3>
-                        <p class="text-sm text-slate-600 leading-relaxed">
-                            KNN menentukan hasil prediksi dengan membandingkan data pengguna
-                            dengan beberapa data lain yang memiliki karakteristik paling
-                            mirip, kemudian mengambil keputusan berdasarkan mayoritas
-                            tetangga terdekat tersebut.
-                        </p>
-                    </div>
-
-                </div>
-
             </div>
 
+            <!-- ALGORITHMS -->
+            <div class="content-panel rounded-[2rem] p-8 md:p-14 mb-16">
+                <div class="text-center mb-12">
+                    <span class="section-badge">🤖 Machine Learning</span>
+                    <h2 class="text-3xl md:text-4xl font-black mt-4 mb-4">Algoritma yang Digunakan</h2>
+                    <p class="section-description max-w-3xl mx-auto">Sistem menyediakan model klasifikasi untuk mempelajari pola pada data siswa dan menghasilkan prediksi performa akademik.</p>
+                </div>
+                <div class="grid md:grid-cols-3 gap-6">
+                    <div class="info-card p-6 rounded-2xl"><div class="text-3xl mb-3">🌳</div><h3 class="font-bold text-lg mb-3">Decision Tree</h3><p class="text-sm leading-relaxed m-0">Decision Tree membentuk struktur seperti pohon keputusan dengan membagi data berdasarkan atribut tertentu. Setiap percabangan membantu model menentukan kategori performa akademik siswa.</p></div>
+                    <div class="info-card p-6 rounded-2xl"><div class="text-3xl mb-3">📐</div><h3 class="font-bold text-lg mb-3">Support Vector Machine (SVM)</h3><p class="text-sm leading-relaxed m-0">SVM bekerja dengan mencari batas pemisah terbaik antar kelas berdasarkan karakteristik data. Model ini digunakan untuk mengklasifikasikan performa akademik siswa ke dalam kategori yang tersedia.</p></div>
+                    <div class="info-card p-6 rounded-2xl"><div class="text-3xl mb-3">👥</div><h3 class="font-bold text-lg mb-3">K-Nearest Neighbor (KNN)</h3><p class="text-sm leading-relaxed m-0">KNN menentukan hasil klasifikasi dengan membandingkan karakteristik data baru terhadap sejumlah data terdekat, kemudian menentukan kelas berdasarkan mayoritas tetangga terdekat.</p></div>
+                </div>
+            </div>
+
+            <!-- STATISTICS -->
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-24">
-                
-                <div class="group/stat border border-slate-200 hover:border-purple-300 rounded-3xl p-6 md:p-8 transition-all duration-300 shadow-md hover:shadow-xl flex flex-col justify-between bg-white" data-aos="fade-up" data-aos-delay="100">
-                    <div class="space-y-4">
-                        <div class="w-12 h-12 rounded-xl border border-slate-100 bg-slate-50 flex items-center justify-center text-xs group-hover/stat:border-purple-200 transition-colors shadow-sm font-mono text-purple-600">📜</div>
-                        <div class="space-y-1">
-                            <h1 class="text-4xl font-black bg-gradient-to-r from-purple-600 to-pink-500 bg-clip-text text-transparent m-0 leading-none font-extrabold font-mono"><?= number_format($total_records); ?></h1>
-                            <h3 class="text-sm font-bold text-slate-900 m-0">Total Baris Data</h3>
-                        </div>
-                        <p class="text-xs text-slate-500 leading-relaxed m-0">Jumlah data gamer yang tercatat secara valid di dalam file dataset CSV ini.</p>
-                    </div>
-                    <div class="flex justify-between items-center pt-4 border-t border-slate-100 mt-6 font-mono text-[10px]">
-                        <span class="text-slate-400">Format Berkas</span>
-                        <span class="text-purple-600 font-bold">Standard .CSV</span>
-                    </div>
+                <div class="stat-card p-6 md:p-8 rounded-3xl" data-aos="fade-up" data-aos-delay="100">
+                    <div class="stat-icon">📜</div><div class="text-4xl font-black stat-number"><?= number_format($total_records); ?></div>
+                    <h3 class="font-bold text-sm mt-2">Total Baris Data</h3><p class="text-xs leading-relaxed mt-3">Jumlah data siswa yang berhasil dibaca dari file dataset.</p>
+                    <div class="stat-footer"><span>Format Berkas</span><b>CSV</b></div>
                 </div>
-
-                <div class="group/stat border border-slate-200 hover:border-purple-300 rounded-3xl p-6 md:p-8 transition-all duration-300 shadow-md hover:shadow-xl flex flex-col justify-between bg-white" data-aos="fade-up" data-aos-delay="150">
-                    <div class="space-y-4">
-                        <div class="w-12 h-12 rounded-xl border border-slate-100 bg-slate-50 flex items-center justify-center text-xs group-hover/stat:border-purple-200 transition-colors shadow-sm font-mono text-purple-600">⛓️</div>
-                        <div class="space-y-1">
-                            <h1 class="text-4xl font-black bg-gradient-to-r from-purple-600 to-pink-500 bg-clip-text text-transparent m-0 leading-none font-extrabold font-mono"><?= $total_features; ?></h1>
-                            <h3 class="text-sm font-bold text-slate-900 m-0">Fitur Terlatih</h3>
-                        </div>
-                        <p class="text-xs text-slate-500 leading-relaxed m-0">Jumlah total kolom indikator kesehatan dan kebiasaan yang dibaca untuk melakukan pelatihan.</p>
-                    </div>
-                    <div class="flex justify-between items-center pt-4 border-t border-slate-100 mt-6 font-mono text-[10px]">
-                        <span class="text-slate-400">Status Fitur</span>
-                        <span class="text-emerald-600 font-bold">Fully Optimized</span>
-                    </div>
+                <div class="stat-card p-6 md:p-8 rounded-3xl" data-aos="fade-up" data-aos-delay="150">
+                    <div class="stat-icon">⛓️</div><div class="text-4xl font-black stat-number"><?= $total_features; ?></div>
+                    <h3 class="font-bold text-sm mt-2">Jumlah Fitur</h3><p class="text-xs leading-relaxed mt-3">Jumlah atribut yang digunakan sebagai masukan model prediksi.</p>
+                    <div class="stat-footer"><span>Target</span><b>Class</b></div>
                 </div>
-
-                <div class="group/stat border border-slate-200 hover:border-purple-300 rounded-3xl p-6 md:p-8 transition-all duration-300 shadow-md hover:shadow-xl flex flex-col justify-between bg-white" data-aos="fade-up" data-aos-delay="200">
-                    <div class="space-y-4">
-                        <div class="w-12 h-12 rounded-xl border border-slate-100 bg-slate-50 flex items-center justify-center text-xs group-hover/stat:border-purple-200 transition-colors shadow-sm font-mono text-purple-600">🎯</div>
-                        <div class="space-y-1">
-                            <h1 class="text-4xl font-black bg-gradient-to-r from-purple-600 to-pink-500 bg-clip-text text-transparent m-0 leading-none font-extrabold font-mono">98%</h1>
-                            <h3 class="text-sm font-bold text-slate-900 m-0">Akurasi Tertinggi</h3>
-                        </div>
-                        <p class="text-xs text-slate-500 leading-relaxed m-0">Skor akurasi tertinggi yang berhasil dicapai oleh model klasifikasi sistem.</p>
-                    </div>
-                    <div class="flex justify-between items-center pt-4 border-t border-slate-100 mt-6 font-mono text-[10px]">
-                        <span class="text-slate-400">Bobot Akurasi</span>
-                        <span class="text-sky-600 font-bold">Excellent</span>
-                    </div>
+                <div class="stat-card p-6 md:p-8 rounded-3xl" data-aos="fade-up" data-aos-delay="200">
+                    <div class="stat-icon">🎯</div><div class="text-4xl font-black stat-number">3</div>
+                    <h3 class="font-bold text-sm mt-2">Kategori Prediksi</h3><p class="text-xs leading-relaxed mt-3">Terdiri dari kategori Low, Middle, dan High.</p>
+                    <div class="stat-footer"><span>Jenis Klasifikasi</span><b>Multiclass</b></div>
                 </div>
-
-                <div class="group/stat border border-slate-200 hover:border-purple-300 rounded-3xl p-6 md:p-8 transition-all duration-300 shadow-md hover:shadow-xl flex flex-col justify-between bg-white" data-aos="fade-up" data-aos-delay="250">
-                    <div class="space-y-4">
-                        <div class="w-12 h-12 rounded-xl border border-slate-100 bg-slate-50 flex items-center justify-center text-xs group-hover/stat:border-purple-200 transition-colors shadow-sm font-mono text-purple-600">💵</div>
-                        <div class="space-y-1">
-                            <h1 class="text-4xl font-black bg-gradient-to-r from-purple-600 to-pink-500 bg-clip-text text-transparent m-0 leading-none font-extrabold font-mono">$<?= number_format($avg_spending, 2); ?></h1>
-                            <h3 class="text-sm font-bold text-slate-900 m-0">Rata-rata Top-Up</h3>
-                        </div>
-                        <p class="text-xs text-slate-500 leading-relaxed m-0">Rata-rata pengeluaran bulanan para responden game buat beli item.</p>
-                    </div>
-                    <div class="flex justify-between items-center pt-4 border-t border-slate-100 mt-6 font-mono text-[10px]">
-                        <span class="text-slate-400">Mata Uang</span>
-                        <span class="text-amber-600 font-bold">USD (United States)</span>
-                    </div>
+                <div class="stat-card p-6 md:p-8 rounded-3xl" data-aos="fade-up" data-aos-delay="250">
+                    <div class="stat-icon">📚</div><div class="text-2xl font-black stat-number"><?= !empty($top_topics) ? htmlspecialchars($top_topics[0]) : '-'; ?></div>
+                    <h3 class="font-bold text-sm mt-2">Topik Terbanyak</h3><p class="text-xs leading-relaxed mt-3">Mata pelajaran yang paling banyak muncul pada dataset.</p>
+                    <div class="stat-footer"><span>Atribut</span><b>Topic</b></div>
                 </div>
-
             </div>
 
+            <!-- FEATURES -->
             <div class="text-center mb-16" data-aos="fade-up">
-                <span class="inline-block px-5 py-2 rounded-full bg-pink-100 border border-pink-200 text-pink-700 text-xs font-bold uppercase tracking-widest mb-4">
-                    ⚙️ Struktur Atribut Dataset
-                </span>
-                <h2 class="text-4xl md:text-5xl font-black text-slate-900 mb-6">Penjelasan Tiap Fitur (<?= $total_features; ?> Kolom)</h2>
-                <p class="text-slate-600 max-w-2xl mx-auto leading-relaxed text-lg">
-                    Penjelasan lengkap dari berbagai variabel yang dikelompokkan ke dalam beberapa kategori untuk membantu model machine learning mengenali pola dan memprediksi tingkat risiko kecanduan game.                </p>
+                <span class="section-badge">⚙️ Struktur Atribut Dataset</span>
+                <h2 class="section-title text-4xl md:text-5xl font-black mt-4 mb-6">Penjelasan Tiap Fitur (<?= $total_features; ?> Kolom)</h2>
+                <p class="section-description max-w-2xl mx-auto leading-relaxed text-lg">Berikut merupakan penjelasan dari 16 atribut yang digunakan untuk menggambarkan karakteristik dan aktivitas belajar siswa dalam proses klasifikasi performa akademik.</p>
             </div>
 
             <?php
-            $features = [                ["icon" => "🎂", "name" => "age", "desc" => "Usia responden (dalam satuan tahun). Digunakan untuk melihat rentang demografi mana yang paling rentan terhadap kecanduan."],
-                ["icon" => "🚻", "name" => "gender", "desc" => "Jenis kelamin responden (Male/Female). Membantu memetakan apakah ada perbedaan pola adiksi atau preferensi genre."],
-                ["icon" => "⏳", "name" => "daily_gaming_hours", "desc" => "Kuantitas waktu bermain per hari. Ini adalah fitur utama klaster gaming yang paling memiliki korelasi kuat dengan tingkat kecanduan."],
-                ["icon" => "🎮", "name" => "game_genre", "desc" => "Kategori game yang paling sering dimainkan (FPS, MOBA, RPG, dll) untuk melihat jenis stimulus psikologis yang diberikan."],
-                ["icon" => "🔥", "name" => "primary_game", "desc" => "Judul spesifik dari game utama yang mendominasi waktu bermain responden (contoh: Dota 2, CS:GO, Apex Legends)."],
-                ["icon" => "💻", "name" => "gaming_platform", "desc" => "Media atau perangkat keras utama yang digunakan untuk bermain (PC, Konsol, atau Mobile)."],
-                ["icon" => "😴", "name" => "sleep_hours", "desc" => "Kuantitas waktu tidur harian responden (dalam jam). Memiliki korelasi negatif yang kuat dengan tingginya jam bermain."],
-                ["icon" => "🛌", "name" => "sleep_quality", "desc" => "Metrik tingkat kualitas tidur secara subjektif dari responden (contoh: Very Poor, Poor, Fair, Good)."],
-                ["icon" => "⚠️", "name" => "sleep_disruption_frequency", "desc" => "Seberapa sering jam tidur responden secara aktif terganggu akibat aktivitas gaming (misal: begadang untuk push rank)."],
-                ["icon" => "📚", "name" => "academic_work_performance", "desc" => "Penilaian subjektif terhadap performa dan fungsi sosial responden di sekolah atau tempat kerja."],
-                ["icon" => "🎓", "name" => "grades_gpa", "desc" => "Skor IPK atau nilai rata-rata akademik (skala 4.0) khusus untuk metrik sosio-ekonomi responden berstatus pelajar."],
-                ["icon" => "📈", "name" => "work_productivity_score", "desc" => "Metrik numerik keras berupa skor penilaian produktivitas khusus untuk koresponden yang berstatus pekerja/profesional."],
-                ["icon" => "😊", "name" => "mood_state", "desc" => "Kondisi emosi atau mood yang dominan dialami akhir-akhir ini (Anxious, Irritable, Withdrawn, Angry, dll)."],
-                ["icon" => "🎭", "name" => "mood_swing_frequency", "desc" => "Seberapa sering (frekuensi) responden mengalami fluktuasi atau perubahan suasana hati secara mendadak."],
-                ["icon" => "🧠", "name" => "withdrawal_symptoms", "desc" => "Boolean (True/False): Apakah responden merasakan gejala putus zat/psikologis (marah, cemas, gelisah) saat tidak bermain game."],
-                ["icon" => "🚫", "name" => "loss_of_other_interests", "desc" => "Boolean (True/False): Penanda awal adiksi psikologis di mana hal-hal atau hobi di dunia nyata tidak lagi menarik baginya."],
-                ["icon" => "🔄", "name" => "continued_despite_problems", "desc" => "Boolean (True/False): Indikator psikologis tertinggi—bermain impulsif meski tahu kebiasaan tersebut memicu/merusak masalah hidupnya."],
-                ["icon" => "👀", "name" => "eye_strain", "desc" => "Boolean (True/False): Keluhan fisiologis berupa mata lelah atau tegang akibat terlalu lama menatap layar monitor/ponsel."],
-                ["icon" => "🪑", "name" => "back_neck_pain", "desc" => "Boolean (True/False): Keluhan fisiologis berupa nyeri punggung atau leher karena postur statis selama sesi bermain yang panjang."],
-                ["icon" => "⚖️", "name" => "weight_change_kg", "desc" => "Besaran perubahan berat badan (naik/turun dalam Kg) yang diakibatkan oleh gaya hidup kurang gerak (sedentary lifestyle)."],
-                ["icon" => "🏃", "name" => "exercise_hours_weekly", "desc" => "Jumlah jam yang disisihkan responden untuk melakukan aktivitas fisik atau olahraga penyeimbang dalam satu minggu."],
-                ["icon" => "🌑", "name" => "social_isolation_score", "desc" => "Rasio/skor tingkat isolasi kuantitatif yang menunjukkan seberapa jauh responden menarik diri dari pergaulan luar."],
-                ["icon" => "👥", "name" => "face_to_face_social_hours_weekly", "desc" => "Total durasi waktu yang secara aktual dihabiskan koresponden untuk berinteraksi sosial secara langsung (tatap muka) per minggu."],
-                ["icon" => "💸", "name" => "monthly_game_spending_usd", "desc" => "Indikator sunk cost fallacy. Total pengeluaran uang bulanan (dalam USD) untuk keperluan game (top-up, battle pass, item)."],
-                ["icon" => "📅", "name" => "years_gaming", "desc" => "Lama durasi atau rekam jejak lamanya responden terpapar kebiasaan bermain game secara kronologis (dalam tahun)."],
-                ["icon" => "🚨", "name" => "gaming_addiction_risk_level", "desc" => "Atribut Target Prediksi (Low, Moderate, High, Severe). Label final tempat seluruh analisis algoritma klasifikasi bermuara."]
+            $features = [
+                ["icon" => "🚻", "name" => "gender", "desc" => "Jenis kelamin siswa, yang menunjukkan identitas gender pada data."],
+                ["icon" => "🌍", "name" => "NationalITy", "desc" => "Kewarganegaraan atau asal kebangsaan siswa."],
+                ["icon" => "📍", "name" => "PlaceofBirth", "desc" => "Tempat lahir siswa berdasarkan informasi yang tercatat pada dataset."],
+                ["icon" => "🏫", "name" => "StageID", "desc" => "Tingkat pendidikan atau jenjang sekolah yang sedang ditempuh siswa."],
+                ["icon" => "🎓", "name" => "GradeID", "desc" => "Tingkat kelas siswa dalam jenjang pendidikan."],
+                ["icon" => "👥", "name" => "SectionID", "desc" => "Identitas kelompok atau bagian kelas siswa."],
+                ["icon" => "📚", "name" => "Topic", "desc" => "Mata pelajaran yang sedang dipelajari oleh siswa."],
+                ["icon" => "📅", "name" => "Semester", "desc" => "Semester pembelajaran yang sedang berlangsung."],
+                ["icon" => "👨‍👩‍👧", "name" => "Relation", "desc" => "Hubungan anggota keluarga yang bertanggung jawab terhadap siswa, seperti Father atau Mum."],
+                ["icon" => "🙋", "name" => "raisedhands", "desc" => "Jumlah frekuensi siswa mengangkat tangan untuk berpartisipasi selama kegiatan pembelajaran."],
+                ["icon" => "📖", "name" => "VisITedResources", "desc" => "Jumlah kunjungan siswa terhadap sumber atau materi pembelajaran yang tersedia."],
+                ["icon" => "📢", "name" => "AnnouncementsView", "desc" => "Jumlah pengumuman sekolah atau pembelajaran yang telah dilihat oleh siswa."],
+                ["icon" => "💬", "name" => "Discussion", "desc" => "Jumlah aktivitas diskusi yang dilakukan siswa dalam proses pembelajaran."],
+                ["icon" => "📝", "name" => "ParentAnsweringSurvey", "desc" => "Informasi mengenai apakah orang tua siswa mengisi survei yang diberikan."],
+                ["icon" => "⭐", "name" => "ParentschoolSatisfaction", "desc" => "Tingkat kepuasan orang tua terhadap sekolah, seperti kategori Good atau Bad."],
+                ["icon" => "⏰", "name" => "StudentAbsenceDays", "desc" => "Kategori jumlah hari ketidakhadiran siswa, yaitu Under-7 atau Above-7."]
             ];
             ?>
 
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-5" data-aos="fade-up" data-aos-delay="100">
-                <?php foreach($features as $feature): ?>
-                    <div class="bg-white border border-slate-200 rounded-2xl p-5 md:p-6 flex items-start gap-4 hover:border-purple-400 hover:shadow-md transition-all duration-300">
-                        <div class="w-12 h-12 md:w-14 md:h-14 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-center text-xl md:text-2xl flex-shrink-0 shadow-sm">
-                            <?= $feature['icon']; ?>
-                        </div>
+                <?php foreach ($features as $feature): ?>
+                    <div class="feature-card rounded-2xl p-5 md:p-6 flex items-start gap-4">
+                        <div class="feature-icon"><?= $feature['icon']; ?></div>
                         <div>
-                            <h3 class="text-base md:text-lg font-bold text-slate-900 mb-1 font-mono flex items-center gap-2 m-0">
-                                <?= $feature['name']; ?>
-                            </h3>
-                            <p class="text-slate-500 leading-relaxed text-xs md:text-sm m-0 mt-1">
-                                <?= $feature['desc']; ?>
-                            </p>
+                            <h3 class="text-base md:text-lg font-bold mb-1 font-mono m-0"><?= htmlspecialchars($feature['name']); ?></h3>
+                            <p class="leading-relaxed text-xs md:text-sm m-0 mt-1"><?= htmlspecialchars($feature['desc']); ?></p>
                         </div>
                     </div>
                 <?php endforeach; ?>
             </div>
 
+            <!-- TARGET CLASSES -->
+            <div class="content-panel mt-16 rounded-[2rem] p-8 md:p-10">
+                <div class="text-center mb-8">
+                    <span class="section-badge">🎯 Target Klasifikasi</span>
+                    <h2 class="text-2xl md:text-3xl font-black mt-4 mb-3">Kategori Performa Akademik</h2>
+                    <p class="section-description text-sm max-w-2xl mx-auto">Hasil prediksi sistem ditampilkan berdasarkan tiga kategori pada atribut target Class.</p>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+                    <div class="target-card target-low p-6 rounded-2xl text-center"><div class="text-3xl mb-3">📉</div><h3 class="font-bold text-lg mb-2">Low (L)</h3><p class="text-sm leading-relaxed m-0">Kategori performa akademik rendah berdasarkan label pada dataset.</p></div>
+                    <div class="target-card target-middle p-6 rounded-2xl text-center"><div class="text-3xl mb-3">📊</div><h3 class="font-bold text-lg mb-2">Middle (M)</h3><p class="text-sm leading-relaxed m-0">Kategori performa akademik menengah berdasarkan label pada dataset.</p></div>
+                    <div class="target-card target-high p-6 rounded-2xl text-center"><div class="text-3xl mb-3">📈</div><h3 class="font-bold text-lg mb-2">High (H)</h3><p class="text-sm leading-relaxed m-0">Kategori performa akademik tinggi berdasarkan label pada dataset.</p></div>
+                </div>
+            </div>
+
         </div>
     </section>
-
 </div>
 
 <style>
-body {
-    background: #f8fafc !important; /* Tailwind slate-50 */
+:root {
+    --navy-950: #0b1535;
+    --navy-900: #101e49;
+    --navy-800: #172b61;
+    --blue-500: #38bdf8;
+    --indigo-400: #818cf8;
 }
 
+/* Overall page and hero */
+body {
+    background: #0b1535 !important;
+    font-family: 'Plus Jakarta Sans', sans-serif;
+}
+#tailwind-scope {
+    width: 100%;
+    overflow: hidden;
+    background: var(--navy-950);
+}
+#tailwind-scope .hero-section {
+    position: relative;
+    isolation: isolate;
+    background:
+        radial-gradient(circle at 82% 18%, rgba(14,165,233,.24), transparent 29%),
+        radial-gradient(circle at 10% 88%, rgba(99,102,241,.22), transparent 32%),
+        linear-gradient(125deg, #0b1535 0%, #172b61 55%, #1e3a8a 100%) !important;
+}
+#tailwind-scope .hero-section::before,
+#tailwind-scope .hero-section::after {
+    content: "";
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(85px);
+    pointer-events: none;
+    z-index: -1;
+}
+#tailwind-scope .hero-section::before {
+    width: 360px; height: 360px; right: 3%; top: 8%;
+    background: rgba(14,165,233,.16);
+}
+#tailwind-scope .hero-section::after {
+    width: 320px; height: 320px; left: 0; bottom: 0;
+    background: rgba(99,102,241,.15);
+}
+#tailwind-scope .hero-badge {
+    color: #7dd3fc;
+    background: rgba(14,165,233,.12);
+    border: 1px solid rgba(125,211,252,.3);
+}
+#tailwind-scope .hero-title {
+    color: #fff !important;
+    font-size: clamp(2.5rem,5vw,4.2rem) !important;
+    font-weight: 900 !important;
+    line-height: 1.2 !important;
+    letter-spacing: -.04em !important;
+}
+#tailwind-scope .hero-title span {
+    display: inline-block;
+    background: linear-gradient(135deg,#38bdf8 0%,#818cf8 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+#tailwind-scope .hero-description { color: #cbd5e1 !important; }
+#tailwind-scope .hero-info-card {
+    background: rgba(255,255,255,.07);
+    border: 1px solid rgba(125,211,252,.2);
+    backdrop-filter: blur(12px);
+    transition: .3s ease;
+}
+#tailwind-scope .hero-info-card:hover {
+    transform: translateY(-4px);
+    border-color: rgba(56,189,248,.65);
+    background: rgba(255,255,255,.11);
+}
+#tailwind-scope .hero-info-card h4 { color: #fff !important; }
+#tailwind-scope .hero-info-card p { color: #cbd5e1 !important; }
+
+/* Buttons */
+#tailwind-scope .primary-button,
+#tailwind-scope .secondary-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px 28px;
+    border-radius: 16px;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    text-decoration: none !important;
+    transition: .3s ease;
+}
+#tailwind-scope .primary-button {
+    color: #fff !important;
+    border: 0;
+    background: linear-gradient(110deg,#0ea5e9,#6366f1);
+    box-shadow: 0 12px 28px rgba(14,165,233,.25);
+}
+#tailwind-scope .secondary-button {
+    color: #e0f2fe !important;
+    border: 1px solid rgba(186,230,253,.35);
+    background: rgba(255,255,255,.09);
+}
+#tailwind-scope .primary-button:hover,
+#tailwind-scope .secondary-button:hover { transform: translateY(-4px); }
+
+/* Performance monitor */
+#tailwind-scope .monitor-card {
+    color: #e2e8f0;
+    background: rgba(15,29,69,.92);
+    border: 1px solid rgba(125,211,252,.25);
+    box-shadow: 0 25px 65px rgba(0,0,0,.32);
+    backdrop-filter: blur(22px);
+}
+#tailwind-scope .monitor-topbar {
+    color: #94a3b8;
+    background: rgba(255,255,255,.045);
+    border-bottom: 1px solid rgba(148,163,184,.16);
+}
+#tailwind-scope .monitor-card h3,
+#tailwind-scope .monitor-card h4 { color: #f8fafc !important; }
+#tailwind-scope .monitor-muted,
+#tailwind-scope .monitor-stat span { color: #94a3b8; }
+#tailwind-scope .monitor-track { background: rgba(148,163,184,.18); }
+#tailwind-scope .monitor-highlight {
+    color: #bae6fd;
+    background: rgba(14,165,233,.12);
+    border: 1px solid rgba(56,189,248,.2);
+}
+#tailwind-scope .monitor-highlight h4 { color: #f8fafc !important; }
+#tailwind-scope .monitor-stat {
+    background: rgba(255,255,255,.055);
+    border: 1px solid rgba(148,163,184,.13);
+}
+#tailwind-scope .monitor-stat span:last-child { color: #94a3b8; }
+
+/* Entire lower section: navy theme, no white background */
+#tailwind-scope .dataset-section {
+    background:
+        radial-gradient(circle at 8% 10%, rgba(14,165,233,.13), transparent 28%),
+        radial-gradient(circle at 92% 55%, rgba(99,102,241,.12), transparent 30%),
+        linear-gradient(145deg,#101e49 0%,#142653 48%,#0d1a40 100%) !important;
+    border-top: 1px solid rgba(125,211,252,.2) !important;
+    color: #e2e8f0;
+}
+#tailwind-scope .section-title,
+#tailwind-scope .dataset-section h2 { color: #f8fafc !important; }
+#tailwind-scope .section-description { color: #b8c7df !important; }
+#tailwind-scope .section-badge {
+    display: inline-block;
+    padding: 8px 14px;
+    border-radius: 999px;
+    color: #7dd3fc;
+    background: rgba(14,165,233,.12);
+    border: 1px solid rgba(125,211,252,.25);
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+}
+#tailwind-scope .soft-badge {
+    display: inline-block;
+    padding: 9px 15px;
+    border-radius: 999px;
+    color: #c7d2fe;
+    background: rgba(129,140,248,.12);
+    border: 1px solid rgba(165,180,252,.22);
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+}
+
+/* Main panels and cards */
+#tailwind-scope .content-panel {
+    color: #e2e8f0;
+    background: rgba(255,255,255,.065) !important;
+    border: 1px solid rgba(148,190,255,.2) !important;
+    box-shadow: 0 20px 55px rgba(0,0,0,.16) !important;
+    backdrop-filter: blur(14px);
+}
+#tailwind-scope .content-panel h2,
+#tailwind-scope .content-panel h3 { color: #f8fafc !important; }
+#tailwind-scope .content-panel p { color: #bdcbe0; }
+#tailwind-scope .content-panel b { color: #fff; }
+#tailwind-scope .info-card,
+#tailwind-scope .feature-card {
+    color: #dbeafe;
+    background: rgba(255,255,255,.055) !important;
+    border: 1px solid rgba(148,190,255,.16) !important;
+    transition: .3s ease;
+}
+#tailwind-scope .info-card h3,
+#tailwind-scope .feature-card h3 { color: #f1f5f9 !important; }
+#tailwind-scope .info-card p,
+#tailwind-scope .feature-card p { color: #b8c7df !important; }
+#tailwind-scope .info-card:hover,
+#tailwind-scope .feature-card:hover {
+    transform: translateY(-4px);
+    border-color: rgba(56,189,248,.55) !important;
+    background: rgba(255,255,255,.09) !important;
+}
+#tailwind-scope .stat-card {
+    color: #cbd5e1;
+    background: rgba(255,255,255,.075);
+    border: 1px solid rgba(148,190,255,.2);
+    box-shadow: 0 12px 30px rgba(0,0,0,.14);
+    transition: .3s ease;
+}
+#tailwind-scope .stat-card:hover {
+    transform: translateY(-5px);
+    border-color: rgba(56,189,248,.65);
+    box-shadow: 0 18px 38px rgba(14,165,233,.14);
+}
+#tailwind-scope .stat-card h3 { color: #f1f5f9; }
+#tailwind-scope .stat-card p { color: #aebed5; }
+#tailwind-scope .stat-number { color: #7dd3fc; }
+#tailwind-scope .stat-icon,
+#tailwind-scope .feature-icon {
+    width: 50px;
+    height: 50px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    border-radius: 14px;
+    background: rgba(14,165,233,.12);
+    border: 1px solid rgba(125,211,252,.18);
+    font-size: 23px;
+}
+#tailwind-scope .stat-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-top: 16px;
+    margin-top: 24px;
+    border-top: 1px solid rgba(148,163,184,.18);
+    font-family: 'JetBrains Mono',monospace;
+    font-size: 10px;
+}
+#tailwind-scope .stat-footer span { color: #94a3b8; }
+#tailwind-scope .stat-footer b { color: #7dd3fc; }
+#tailwind-scope .target-card { border: 1px solid transparent; }
+#tailwind-scope .target-card p { color: #475569 !important; }
+#tailwind-scope .target-low { background: #fff1f2; border-color: #fecdd3; }
+#tailwind-scope .target-middle { background: #fffbeb; border-color: #fde68a; }
+#tailwind-scope .target-high { background: #ecfdf5; border-color: #a7f3d0; }
+#tailwind-scope .target-low h3 { color: #be123c !important; }
+#tailwind-scope .target-middle h3 { color: #b45309 !important; }
+#tailwind-scope .target-high h3 { color: #047857 !important; }
+
+/* Subtle grid overlay */
 #tailwind-scope::before {
-    content: '';
+    content: "";
     position: fixed;
     inset: 0;
     background-image:
-        linear-gradient(rgba(0, 0, 0, 0.03) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(0, 0, 0, 0.03) 1px, transparent 1px);
+        linear-gradient(rgba(125,211,252,.025) 1px,transparent 1px),
+        linear-gradient(90deg,rgba(125,211,252,.025) 1px,transparent 1px);
     background-size: 60px 60px;
-    mask-image: radial-gradient(circle at center, black 40%, transparent 90%);
     pointer-events: none;
     z-index: 0;
 }
+#tailwind-scope > section { position: relative; z-index: 1; }
 
-@keyframes shimmer {
-    100% { transform: skewX(-12deg) translateX(100%); }
-}
-.group-hover\:animate-shimmer {
-    animation: shimmer 1.5s ease-in-out infinite;
-}
-@keyframes bounceSlow {
-    0%, 100% { transform: translateY(0); }
-    50% { transform: translateY(-6px); }
-}
-.animate-bounce-slow {
-    animation: bounceSlow 3s ease-in-out infinite;
+@media (max-width: 767px) {
+    #tailwind-scope .hero-section {
+        min-height: auto !important;
+        padding-top: 10rem !important;
+        padding-bottom: 4rem !important;
+    }
+    #tailwind-scope .dataset-section { padding-top: 4rem; padding-bottom: 4rem; }
+    #tailwind-scope .content-panel { padding: 1.5rem; }
 }
 </style>
 
 <script src="https://unpkg.com/aos@2.3.1/dist/aos.js"></script>
 <script>
-  AOS.init({ once: true });
+AOS.init({ once: true, duration: 800, offset: 80 });
 </script>
 
 <?php include 'components/footer.php'; ?>

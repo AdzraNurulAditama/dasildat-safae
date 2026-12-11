@@ -1,315 +1,533 @@
+
 <?php
-if(session_status() === PHP_SESSION_NONE){
+if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
+
 $current_page = basename($_SERVER['PHP_SELF']);
+$in_admin_dir = (strpos($_SERVER['PHP_SELF'], '/admin/') !== false);
+$base_path = $in_admin_dir ? '../' : '';
 ?>
 <!DOCTYPE html>
-<html lang="en">
+<html lang="id">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>MindTrack Gaming | Gaming Mental Health</title>
+
+    <title>Learnlytics | Academic Performance Prediction</title>
+
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+
     <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
 
-<style>
-body { 
-    background-color: #f8fafc; 
-    margin: 0; 
-    padding: 0; 
-    padding-top: 100px; 
-}
+    <style>
+        /* =========================================
+           GLOBAL NAVY THEME
+        ========================================= */
 
-.custom-navbar {
-    position: fixed; 
-    top: 24px; 
-    left: 50%; 
-    transform: translateX(-50%);
-    width: calc(100% - 48px); 
-    max-width: 1240px; 
-    z-index: 9999;
-    padding: 14px 28px; 
-    border-radius: 24px;
-    background: rgba(255, 255, 255, 0.85) !important;
-    backdrop-filter: blur(20px); 
-    -webkit-backdrop-filter: blur(20px);
-    border: 1px solid rgba(226, 232, 240, 0.8) !important;
-    box-shadow: 0 10px 30px rgba(0,0,0,0.04);
-    transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
-}
+        html {
+            min-height: 100%;
+            background: #0f172a !important;
+        }
 
-.navbar-brand {
-    font-family: 'Space Mono', monospace !important;
-    font-size: 20px !important; 
-    font-weight: 700 !important;
-    background: linear-gradient(135deg, #0284c7, #9333ea, #db2777) !important;
-    -webkit-background-clip: text !important; 
-    -webkit-text-fill-color: transparent !important;
-}
+        body {
+            min-height: 100vh;
+            background: #0f172a !important;
+            color: #e2e8f0;
+            margin: 0;
+            padding: 0;
+            padding-top: 100px;
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            overflow-x: hidden;
+        }
 
-.nav-link {
-    padding: 10px 16px !important; 
-    border-radius: 12px;
-    color: #64748b !important; 
-    font-family: 'Plus Jakarta Sans', sans-serif;
-    font-size: 13px !important; 
-    font-weight: 600 !important;
-    transition: all 0.2s ease;
-}
+        /* =========================================
+           NAVBAR
+        ========================================= */
 
-.nav-link:hover, .nav-link.active {
-    color: #0f172a !important; 
-    background: rgba(147, 51, 234, 0.05);
-}
+        .custom-navbar {
+            position: fixed;
+            top: 16px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: calc(100% - 32px);
+            max-width: 1280px;
+            z-index: 1030;
 
-/* Dropdown Styling */
-.dropdown-menu { 
-    background: rgba(255, 255, 255, 0.95) !important; 
-    border-radius: 16px !important; 
-    padding: 8px !important; 
-    border: 1px solid #e2e8f0; 
-    box-shadow: 0 10px 25px rgba(0,0,0,0.05);
-}
+            padding: 12px 22px;
+            border-radius: 18px;
 
-.dropdown-item { 
-    font-size: 13px !important; 
-    font-weight: 600 !important; 
-    color: #64748b !important; 
-    border-radius: 8px !important; 
-    padding: 8px 16px !important;
-}
+            background: rgba(15, 23, 42, 0.88) !important;
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
 
-.dropdown-item:hover { 
-    background: #f1f5f9 !important; 
-    color: #0f172a !important; 
-}
+            border: 1px solid rgba(125, 211, 252, 0.22) !important;
 
-/* Auth Buttons */
-.nav-btn {
-    display: inline-block;
-    padding: 12px 26px !important;
-    border-radius: 16px !important;
-    background: linear-gradient(135deg,#9333ea,#db2777) !important;
-    color: white !important;
-    text-decoration: none !important;
-    font-size: 12px !important;
-    font-weight: 700 !important;
-    font-family: 'Space Mono', monospace;
-    transition: all 0.2s ease;
-    text-align: center;
-}
+            box-shadow:
+                0 14px 34px rgba(0, 0, 0, 0.35),
+                0 0 20px rgba(14, 165, 233, 0.06);
 
-.nav-btn:hover {
-    opacity: 0.9;
-    transform: translateY(-1px);
-}
+            transition: all 0.3s ease;
+        }
 
-.nav-btn-secondary {
-    display: inline-block;
-    padding: 12px 26px !important;
-    border-radius: 16px !important;
-    background: transparent;
-    color: #334155 !important;
-    text-decoration: none !important;
-    font-size: 12px !important;
-    font-weight: 700 !important;
-    font-family: 'Space Mono', monospace;
-    transition: all 0.2s ease;
-    text-align: center;
-}
+        .custom-navbar:hover {
+            border-color: rgba(125, 211, 252, 0.38) !important;
+        }
 
-.nav-btn-secondary:hover {
-    background: #e2e8f0;
-    color: #0f172a !important;
-    transform: translateY(-1px);
-}
+        /* =========================================
+           BRAND
+        ========================================= */
 
-/* Logout Button (Satu rumpun dengan nav-btn-secondary) */
-.logout-btn {
-    display: inline-block;
-    padding: 12px 26px !important;
-    border-radius: 16px !important;
-    background: rgba(239, 68, 68, 0.08);
-    color: #ef4444 !important;
-    text-decoration: none !important;
-    font-size: 12px !important;
-    font-weight: 700 !important;
-    font-family: 'Space Mono', monospace;
-    transition: all 0.2s ease;
-    text-align: center;
-    border: 1px solid rgba(239, 68, 68, 0.15);
-}
+        .custom-navbar .navbar-brand {
+            font-family: 'Space Mono', monospace;
+            font-weight: 700;
+            font-size: 1.25rem;
+            color: #f8fafc !important;
+            letter-spacing: -0.02em;
+            transition: color 0.2s ease;
+        }
 
-.logout-btn:hover {
-    background: #ef4444 !important;
-    color: white !important;
-    transform: translateY(-1px);
-}
+        .custom-navbar .navbar-brand:hover {
+            color: #38bdf8 !important;
+        }
 
-.username-display {
-    display: flex; 
-    align-items: center; 
-    gap: 8px; 
-    padding: 10px 16px;
-    border-radius: 14px; 
-    background: #f1f5f9; 
-    color: #334155;
-    font-size: 13px; 
-    font-weight: 600;
-    font-family: 'Plus Jakarta Sans', sans-serif;
-}
+        /* =========================================
+           NAVIGATION LINKS
+        ========================================= */
 
-/* Perbaikan Jarak Responsif untuk HP */
-@media (max-width: 991.98px) {
-    .custom-navbar {
-        top: 12px;
-        width: calc(100% - 24px);
-        padding: 12px 20px;
-    }
-    .navbar-collapse {
-        margin-top: 16px;
-        max-height: 75vh;
-        overflow-y: auto;
-    }
-    .nav-item {
-        width: 100%;
-        margin-bottom: 8px;
-    }
-    .ms-lg-2, .ms-lg-3 {
-        margin-left: 0 !important;
-        margin-top: 4px;
-    }
-    .username-display, .nav-btn, .nav-btn-secondary, .logout-btn {
-        display: flex;
-        justify-content: center;
-        width: 100%;
-    }
-}
-</style>
+        .custom-navbar .nav-link {
+            color: #cbd5e1 !important;
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            font-size: 13px;
+            font-weight: 600;
+
+            padding: 10px 14px !important;
+            border-radius: 10px;
+
+            transition: all 0.2s ease;
+        }
+
+        .custom-navbar .nav-link:hover,
+        .custom-navbar .nav-link:focus,
+        .custom-navbar .nav-link.active {
+            color: #ffffff !important;
+            background: rgba(56, 189, 248, 0.14);
+        }
+
+        .custom-navbar .nav-link.active {
+            font-weight: 800;
+        }
+
+        /* =========================================
+           NAVBAR TOGGLER
+        ========================================= */
+
+        .custom-navbar .navbar-toggler {
+            border: 1px solid rgba(148, 163, 184, 0.4);
+            border-radius: 10px;
+            padding: 7px 10px;
+            box-shadow: none !important;
+        }
+
+        .custom-navbar .navbar-toggler:focus {
+            box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.15) !important;
+        }
+
+        .custom-navbar .navbar-toggler-icon {
+            filter: invert(1) brightness(1.8);
+        }
+
+        /* =========================================
+           DROPDOWN
+        ========================================= */
+
+        .custom-navbar .dropdown-menu {
+            background: #1e293b !important;
+            border: 1px solid rgba(125, 211, 252, 0.2) !important;
+
+            box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35);
+
+            padding: 8px;
+            border-radius: 12px;
+            margin-top: 10px;
+        }
+
+        .custom-navbar .dropdown-item {
+            color: #e2e8f0 !important;
+            border-radius: 8px;
+            padding: 10px 12px;
+            font-size: 13px;
+            font-weight: 500;
+
+            transition: all 0.2s ease;
+        }
+
+        .custom-navbar .dropdown-item:hover,
+        .custom-navbar .dropdown-item:focus {
+            background: rgba(56, 189, 248, 0.16) !important;
+            color: #ffffff !important;
+        }
+
+        .custom-navbar .dropdown-item i {
+            color: #38bdf8;
+        }
+
+        /* =========================================
+           USERNAME
+        ========================================= */
+
+        .username-display {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+
+            color: #e0f2fe;
+            background: rgba(14, 165, 233, 0.14);
+
+            border: 1px solid rgba(125, 211, 252, 0.25);
+
+            padding: 9px 14px;
+            border-radius: 999px;
+
+            font-size: 13px;
+            font-weight: 600;
+        }
+
+        .username-display i {
+            color: #38bdf8;
+            font-size: 15px;
+        }
+
+        /* =========================================
+           LOGIN BUTTON
+        ========================================= */
+
+        .nav-btn-secondary {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+
+            text-decoration: none !important;
+
+            color: #e2e8f0 !important;
+            background: transparent;
+
+            border: 1px solid rgba(148, 163, 184, 0.4);
+
+            padding: 10px 20px;
+            border-radius: 10px;
+
+            font-size: 12px;
+            font-weight: 800;
+            letter-spacing: 0.04em;
+
+            transition: all 0.2s ease;
+        }
+
+        .nav-btn-secondary:hover {
+            color: #ffffff !important;
+            border-color: #38bdf8;
+            background: rgba(56, 189, 248, 0.12);
+            transform: translateY(-2px);
+        }
+
+        /* =========================================
+           REGISTER BUTTON
+        ========================================= */
+
+        .nav-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+
+            text-decoration: none !important;
+
+            color: #0f172a !important;
+            background: linear-gradient(135deg, #38bdf8, #818cf8);
+
+            border: 1px solid transparent;
+
+            padding: 10px 20px;
+            border-radius: 10px;
+
+            font-size: 12px;
+            font-weight: 800;
+            letter-spacing: 0.04em;
+
+            transition: all 0.2s ease;
+
+            box-shadow: 0 5px 15px rgba(14, 165, 233, 0.18);
+        }
+
+        .nav-btn:hover {
+            color: #0f172a !important;
+            background: linear-gradient(135deg, #7dd3fc, #a5b4fc);
+
+            transform: translateY(-2px);
+
+            box-shadow: 0 8px 20px rgba(14, 165, 233, 0.28);
+        }
+
+        /* =========================================
+           LOGOUT BUTTON
+        ========================================= */
+
+        .logout-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+
+            text-decoration: none !important;
+
+            color: #fecdd3 !important;
+            background: rgba(244, 63, 94, 0.14);
+
+            border: 1px solid rgba(251, 113, 133, 0.35);
+
+            padding: 10px 18px;
+            border-radius: 10px;
+
+            font-size: 12px;
+            font-weight: 800;
+            letter-spacing: 0.04em;
+
+            transition: all 0.2s ease;
+        }
+
+        .logout-btn:hover {
+            color: #ffffff !important;
+            background: rgba(244, 63, 94, 0.28);
+            border-color: #fb7185;
+            transform: translateY(-2px);
+        }
+
+        /* =========================================
+           RESPONSIVE
+        ========================================= */
+
+        @media (max-width: 991.98px) {
+
+            body {
+                padding-top: 90px;
+            }
+
+            .custom-navbar {
+                top: 12px;
+                width: calc(100% - 24px);
+                padding: 11px 16px;
+                border-radius: 15px;
+            }
+
+            .custom-navbar .navbar-collapse {
+                margin-top: 14px;
+                padding: 10px 2px 4px;
+                max-height: 75vh;
+                overflow-y: auto;
+            }
+
+            .custom-navbar .navbar-nav {
+                align-items: stretch !important;
+                gap: 5px !important;
+            }
+
+            .custom-navbar .nav-item {
+                width: 100%;
+                margin-left: 0 !important;
+                margin-bottom: 4px;
+            }
+
+            .custom-navbar .nav-link {
+                display: block;
+                width: 100%;
+            }
+
+            .custom-navbar .dropdown-menu {
+                margin-top: 4px;
+                box-shadow: none;
+                background: rgba(30, 41, 59, 0.95) !important;
+            }
+
+            .username-display,
+            .nav-btn,
+            .nav-btn-secondary,
+            .logout-btn {
+                display: flex;
+                justify-content: center;
+                width: 100%;
+            }
+        }
+
+        @media (max-width: 575.98px) {
+            .custom-navbar .navbar-brand {
+                font-size: 1.1rem;
+            }
+        }
+    </style>
 </head>
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
 <body>
 
-<nav class="navbar navbar-expand-lg custom-navbar" id="safae-navbar">
+<nav class="navbar navbar-expand-lg custom-navbar" id="learnlytics-navbar">
+
     <div class="container-fluid">
-        <a class="navbar-brand" href="index.php">MindTrack Gaming</a>
-        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+
+        <!-- BRAND -->
+        <a class="navbar-brand" href="<?= $base_path; ?>index.php">
+            <i class="bi bi-mortarboard-fill me-2"></i>Learnlytics
+        </a>
+
+        <!-- MOBILE TOGGLER -->
+        <button
+            class="navbar-toggler"
+            type="button"
+            data-bs-toggle="collapse"
+            data-bs-target="#navbarNav"
+            aria-controls="navbarNav"
+            aria-expanded="false"
+            aria-label="Toggle navigation">
+
             <span class="navbar-toggler-icon"></span>
+
         </button>
 
         <div class="collapse navbar-collapse" id="navbarNav">
-          <ul class="navbar-nav ms-auto align-items-center">
 
-    <li class="nav-item">
-        <a class="nav-link <?= ($current_page == 'index.php') ? 'active' : ''; ?>" href="index.php">
-            Home
-        </a>
-    </li>
+            <ul class="navbar-nav ms-auto align-items-lg-center gap-2 gap-lg-1 mt-3 mt-lg-0">
 
-    <?php if(isset($_SESSION['role']) && $_SESSION['role'] == 'admin'): ?>
-    <li class="nav-item">
-        <a class="nav-link <?= ($current_page == 'update_model.php') ? 'active' : ''; ?>" href="update_model.php">
-            Update Model
-        </a>
-    </li>
-    <?php endif; ?>
-
-    <li class="nav-item">
-        <a class="nav-link <?= ($current_page == 'models.php') ? 'active' : ''; ?>" href="models.php">
-            Models
-        </a>
-    </li>
-
-    <!-- Predict selalu tampil -->
-    <li class="nav-item dropdown">
-        <a class="nav-link dropdown-toggle <?= (in_array($current_page, ['predict_manual.php', 'predict_csv.php'])) ? 'active' : ''; ?>"
-           href="#"
-           role="button"
-           data-bs-toggle="dropdown"
-           aria-expanded="false">
-            Predict
-        </a>
-
-        <ul class="dropdown-menu">
-
-            <?php if(isset($_SESSION['user_id'])): ?>
-
-                <li>
-                    <a class="dropdown-item" href="predict_manual.php">
-                        Manual Input
+                <!-- HOME -->
+                <li class="nav-item">
+                    <a
+                        class="nav-link <?= ($current_page === 'index.php') ? 'active' : ''; ?>"
+                        href="<?= $base_path; ?>index.php">
+                        Home
                     </a>
                 </li>
 
-                <li>
-                    <a class="dropdown-item" href="predict_csv.php">
-                        Upload CSV
+                <!-- ADMIN UPDATE MODEL -->
+                <?php if (isset($_SESSION['role']) && $_SESSION['role'] === 'admin'): ?>
+                    <li class="nav-item">
+                        <a
+                            class="nav-link <?= ($current_page === 'update_model.php') ? 'active' : ''; ?>"
+                            href="<?= $base_path; ?>update_model.php">
+                            Update Model
+                        </a>
+                    </li>
+                <?php endif; ?>
+
+                <!-- MODELS -->
+                <li class="nav-item">
+                    <a
+                        class="nav-link <?= ($current_page === 'models.php') ? 'active' : ''; ?>"
+                        href="<?= $base_path; ?>models.php">
+                        Models
                     </a>
                 </li>
 
-            <?php else: ?>
+                <!-- PREDICT DROPDOWN -->
+                <li class="nav-item dropdown">
 
-                <li>
-                    <a class="dropdown-item" href="login.php">
-                        Manual Input
+                    <a
+                        class="nav-link dropdown-toggle <?= (in_array($current_page, ['predict_manual.php', 'predict_csv.php'], true)) ? 'active' : ''; ?>"
+                        href="#"
+                        role="button"
+                        data-bs-toggle="dropdown"
+                        aria-expanded="false">
+                        Predict
                     </a>
+
+                    <ul class="dropdown-menu dropdown-menu-end">
+
+                        <?php
+                        $predict_target = isset($_SESSION['user_id'])
+                            ? ''
+                            : 'login.php';
+                        ?>
+
+                        <li>
+                            <a
+                                class="dropdown-item"
+                                href="<?= $base_path . ($predict_target ?: 'predict_manual.php'); ?>">
+                                <i class="bi bi-pencil-square me-2"></i>
+                                Manual Input
+                            </a>
+                        </li>
+
+                        <li>
+                            <a
+                                class="dropdown-item"
+                                href="<?= $base_path . ($predict_target ?: 'predict_csv.php'); ?>">
+                                <i class="bi bi-file-earmark-spreadsheet me-2"></i>
+                                Upload CSV
+                            </a>
+                        </li>
+
+                    </ul>
                 </li>
 
-                <li>
-                    <a class="dropdown-item" href="login.php">
-                        Upload CSV
-                    </a>
-                </li>
+                <!-- USER MENU -->
+                <?php if (isset($_SESSION['user_id'])): ?>
 
-            <?php endif; ?>
+                    <!-- HISTORY -->
+                    <li class="nav-item">
+                        <a
+                            class="nav-link <?= ($current_page === 'history.php') ? 'active' : ''; ?>"
+                            href="<?= $base_path; ?>history.php">
+                            History
+                        </a>
+                    </li>
 
-        </ul>
-    </li>
+                    <!-- USERNAME -->
+                    <li class="nav-item ms-lg-3">
+                        <div class="username-display">
+                            <i class="bi bi-person-circle"></i>
+                            <?= htmlspecialchars($_SESSION['username'] ?? 'User', ENT_QUOTES, 'UTF-8'); ?>
+                        </div>
+                    </li>
 
-    <?php if(isset($_SESSION['user_id'])): ?>
+                    <!-- LOGOUT -->
+                    <li class="nav-item ms-lg-2">
+                        <a
+                            href="<?= $base_path; ?>logout.php"
+                            class="logout-btn">
+                            <i class="bi bi-box-arrow-right me-1"></i>
+                            Logout
+                        </a>
+                    </li>
 
-        <li class="nav-item">
-            <a class="nav-link <?= ($current_page == 'history.php') ? 'active' : ''; ?>" href="history.php">
-                History
-            </a>
-        </li>
+                <?php else: ?>
 
-        <li class="nav-item ms-lg-3">
-            <div class="username-display">
-                <i class="bi bi-person-circle"></i>
-                <?= htmlspecialchars($_SESSION['username']); ?>
-            </div>
-        </li>
+                    <!-- LOGIN -->
+                    <li class="nav-item ms-lg-3">
+                        <a
+                            href="<?= $base_path; ?>login.php"
+                            class="nav-btn-secondary">
+                            LOGIN
+                        </a>
+                    </li>
 
-        <li class="nav-item ms-lg-2">
-            <a href="<?= (strpos($_SERVER['PHP_SELF'], '/admin/') !== false) ? '../logout.php' : 'logout.php'; ?>"
-               class="logout-btn">
-                Logout
-            </a>
-        </li>
+                    <!-- REGISTER -->
+                    <li class="nav-item ms-lg-2">
+                        <a
+                            href="<?= $base_path; ?>register.php"
+                            class="nav-btn">
+                            REGISTER
+                        </a>
+                    </li>
 
-    <?php else: ?>
+                <?php endif; ?>
 
-        <li class="nav-item ms-lg-3">
-            <a href="login.php" class="nav-btn-secondary">
-                LOGIN
-            </a>
-        </li>
+            </ul>
 
-        <li class="nav-item ms-lg-2">
-            <a href="register.php" class="nav-btn">
-                REGISTER
-            </a>
-        </li>
-
-    <?php endif; ?>
-
-</ul>
         </div>
+
     </div>
+
 </nav>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
 </body>
 </html>
