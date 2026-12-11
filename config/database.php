@@ -2,8 +2,8 @@
 
 $host = "localhost";
 $user = "root";
-$pass = "190606";
-$db   = "gaming_ml";
+$pass = "";
+$db   = "education_ml";
 
 /* =========================
 DATABASE CONNECTION

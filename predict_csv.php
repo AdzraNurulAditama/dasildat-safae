@@ -1,639 +1,270 @@
 <?php
 session_start();
-include 'config/database.php';
 
-if(!isset($_SESSION['user_id'])){
-    header("Location: login.php?message=Fitur prediksi hanya dapat diakses oleh pengguna yang telah login.");
+if (!isset($_SESSION['user_id'])) {
+    header('Location: login.php?message=Silakan login terlebih dahulu.');
     exit;
 }
 
-$user_id = mysqli_real_escape_string($conn, $_SESSION['user_id']);
+require_once __DIR__ . '/config/database.php';
+include __DIR__ . '/components/header.php';
 
-include 'components/header.php';
+$features = [
+    'gender', 'NationalITy', 'PlaceofBirth', 'StageID', 'GradeID',
+    'SectionID', 'Topic', 'Semester', 'Relation', 'raisedhands',
+    'VisITedResources', 'AnnouncementsView', 'Discussion',
+    'ParentAnsweringSurvey', 'ParentschoolSatisfaction',
+    'StudentAbsenceDays'
+];
 
-$result = null;
+$result = [];
 $error = null;
+$model = 'DT';
 
-if(isset($_POST['predict_csv'])){
-
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['predict_csv'])) {
     $model = $_POST['model'] ?? 'DT';
 
-    if(isset($_FILES['csv_file']) && $_FILES['csv_file']['error'] == 0){
+    if (!in_array($model, ['DT', 'KNN', 'SVM'], true)) {
+        $error = 'Model yang dipilih tidak valid.';
+    } elseif (!isset($_FILES['csv_file']) || $_FILES['csv_file']['error'] !== UPLOAD_ERR_OK) {
+        $error = 'Upload gagal. Pastikan file dipilih dan ukurannya tidak melebihi batas server.';
+    } else {
+        $originalName = $_FILES['csv_file']['name'];
+        $tmpName = $_FILES['csv_file']['tmp_name'];
+        $extension = strtolower(pathinfo($originalName, PATHINFO_EXTENSION));
+        $allowed = ['csv', 'xls', 'xlsx'];
 
-        $file_name = $_FILES['csv_file']['name'];
-        $tmp_name  = $_FILES['csv_file']['tmp_name'];
-        $file_ext  = strtolower(pathinfo($file_name, PATHINFO_EXTENSION));
-
-        // =========================
-        // VALIDASI FORMAT FILE
-        // =========================
-        $allowed_ext = ['csv', 'xls', 'xlsx'];
-
-        if(!in_array($file_ext, $allowed_ext)){
-
-            $error = "Format file ditolak! Sistem hanya menerima file CSV, XLS, atau XLSX.";
-
+        if (!in_array($extension, $allowed, true)) {
+            $error = 'Format file harus CSV, XLS, atau XLSX.';
+        } elseif ($_FILES['csv_file']['size'] > 10 * 1024 * 1024) {
+            $error = 'Ukuran file maksimal 10 MB.';
         } else {
+            $uploadDir = __DIR__ . '/uploads';
 
-            // =========================
-            // BUAT FOLDER UPLOAD
-            // =========================
-            if(!is_dir('uploads')){
-                mkdir('uploads');
-            }
+            if (!is_dir($uploadDir) && !mkdir($uploadDir, 0755, true)) {
+                $error = 'Folder uploads tidak dapat dibuat.';
+            } else {
+                $safeName = preg_replace('/[^a-zA-Z0-9._-]/', '_', basename($originalName));
+                $uploadPath = $uploadDir . '/' . uniqid('education_', true) . '_' . $safeName;
 
-            $safe_name = preg_replace("/[^a-zA-Z0-9\._-]/", "_", $file_name);
-
-            $new_name = time() . "_" . $safe_name;
-
-            $upload_path = "uploads/" . $new_name;
-
-            // =========================
-            // UPLOAD FILE
-            // =========================
-            if(move_uploaded_file($tmp_name, $upload_path)){
-                // Dataset prediksi hanya dipakai untuk inferensi. Model dilatih
-                // terpisah dari dataset/xAPI-Edu-Data.csv melalui retrain.py.
-
-                // =========================
-                // JALANKAN PYTHON
-                // =========================
-                $command = "python predict.py "
-                    . escapeshellarg($model)
-                    . " "
-                    . escapeshellarg($file_ext)
-                    . " "
-                    . escapeshellarg($upload_path);
-
-                $output = shell_exec($command);
-
-                // =========================
-                // ERROR OUTPUT
-                // =========================
-                if(!$output){
-
-                    $error = "Python tidak merespons.";
-
-                } elseif(str_contains($output, "ERROR")){
-
-                    $error = $output;
-
+                if (!move_uploaded_file($tmpName, $uploadPath)) {
+                    $error = 'File gagal dipindahkan ke folder uploads.';
                 } else {
+                   $command = 'py '
+                    . escapeshellarg(__DIR__ . '/predict.py') . ' '
+                    . escapeshellarg($model) . ' '
+                    . escapeshellarg($uploadPath) . ' 2>&1';
 
-                    // =========================
-                    // DECODE JSON
-                    // =========================
-                    $result = json_decode($output, true);
+                    $output = shell_exec($command);
+                    @unlink($uploadPath);
 
-                    if(!$result){
+                    $decoded = json_decode(trim((string)$output), true);
 
-                        $error = "Format JSON dari Python tidak valid.";
-
+                    if (!is_array($decoded)) {
+                        $error = 'Output Python tidak valid. Periksa Python, library, dan model.';
+                    } elseif (isset($decoded['error'])) {
+                        $error = 'Prediksi gagal: ' . $decoded['error'];
+                    } elseif (!array_is_list($decoded)) {
+                        $error = 'Format hasil prediksi tidak sesuai.';
+                    } elseif (count($decoded) === 0) {
+                        $error = 'Dataset tidak memiliki baris untuk diprediksi.';
                     } else {
+                        $userId = (int)$_SESSION['user_id'];
+                        $insert = mysqli_prepare(
+                            $conn,
+                            'INSERT INTO education_history
+                            (user_id, features_json, prediction_result, confidence, algorithm)
+                            VALUES (?, ?, ?, ?, ?)'
+                        );
 
-                        // =========================
-                        // SIMPAN HISTORY
-                        // =========================
-                        foreach($result as $row){
+                        if (!$insert) {
+                            $error = 'Gagal menyiapkan penyimpanan database: ' . mysqli_error($conn);
+                        } else {
+                            mysqli_begin_transaction($conn);
+                            $saved = true;
 
-                            $prediction = $row['prediction']
-                                ?? $row['Prediction']
-                                ?? $row['label']
-                                ?? "Unknown";
+                            foreach ($decoded as $row) {
+                                $prediction = strtoupper(trim((string)($row['prediction'] ?? '')));
 
-                            $confidence = $row['confidence']
-                                ?? $row['Confidence']
-                                ?? rand(91,99);
+                                if (!in_array($prediction, ['H', 'M', 'L'], true)) {
+                                    $saved = false;
+                                    $error = 'Ada hasil prediksi dengan kelas yang tidak dikenal.';
+                                    break;
+                                }
 
-                            // =========================
-                            // FIX DATA KOLOM
-                            // =========================
-                            $age = mysqli_real_escape_string(
-                                $conn,
-                                $row['age']
-                                ?? $row['Age']
-                                ?? $row['AGE']
-                                ?? 0
-                            );
+                                $featureData = [];
 
-                            $gender = mysqli_real_escape_string(
-                                $conn,
-                                $row['gender']
-                                ?? $row['Gender']
-                                ?? '-'
-                            );
+                                foreach ($features as $feature) {
+                                    $featureData[$feature] = $row['data'][$feature] ?? null;
+                                }
 
-                            $daily_gaming_hours = mysqli_real_escape_string(
-                                $conn,
-                                $row['daily_gaming_hours']
-                                ?? $row['Daily_Gaming_Hours']
-                                ?? $row['gaming_hours']
-                                ?? 0
-                            );
+                                $featuresJson = json_encode($featureData, JSON_UNESCAPED_UNICODE);
+                                $confidence = (
+                                    isset($row['confidence']) &&
+                                    is_numeric($row['confidence'])
+                                ) ? (float)$row['confidence'] : null;
 
-                            $sleep_hours = mysqli_real_escape_string(
-                                $conn,
-                                $row['sleep_hours']
-                                ?? $row['Sleep_Hours']
-                                ?? 0
-                            );
+                                mysqli_stmt_bind_param(
+                                    $insert, 'issds',
+                                    $userId, $featuresJson, $prediction, $confidence, $model
+                                );
 
-                            $social_isolation_score = mysqli_real_escape_string(
-                                $conn,
-                                $row['social_isolation_score']
-                                ?? $row['Social_Isolation_Score']
-                                ?? 0
-                            );
+                                if (!mysqli_stmt_execute($insert)) {
+                                    $saved = false;
+                                    $error = 'Gagal menyimpan hasil prediksi: ' . mysqli_stmt_error($insert);
+                                    break;
+                                }
 
-                            $prediction = mysqli_real_escape_string($conn, $prediction);
-
-                            $confidence = mysqli_real_escape_string($conn, $confidence);
-
-                            $game_genre = mysqli_real_escape_string(
-                                $conn,
-                                $row['game_genre']
-                                ?? $row['Game_Genre']
-                                ?? $row['genre']
-                                ?? '-'
-                            );
-
-                            $primary_game = mysqli_real_escape_string(
-                                $conn,
-                                $row['primary_game']
-                                ?? $row['Primary_Game']
-                                ?? $row['game']
-                                ?? '-'
-                            );
-
-                            $gaming_platform = mysqli_real_escape_string(
-                                $conn,
-                                $row['gaming_platform']
-                                ?? $row['Gaming_Platform']
-                                ?? $row['platform']
-                                ?? '-'
-                            );
-
-                            $sleep_quality = mysqli_real_escape_string(
-                                $conn,
-                                $row['sleep_quality']
-                                ?? $row['Sleep_Quality']
-                                ?? '-'
-                            );
-
-                            $sleep_disruption_frequency = mysqli_real_escape_string(
-                                $conn,
-                                $row['sleep_disruption_frequency']
-                                ?? $row['Sleep_Disruption_Frequency']
-                                ?? $row['sleep_disruption']
-                                ?? '-'
-                            );
-
-                            $continued_despite_problems = mysqli_real_escape_string(
-                                $conn,
-                                $row['continued_despite_problems']
-                                ?? $row['Continued_Despite_Problems']
-                                ?? $row['continued']
-                                ?? '-'
-                            );
-
-                            $eye_strain = mysqli_real_escape_string(
-                                $conn,
-                                $row['eye_strain']
-                                ?? $row['Eye_Strain']
-                                ?? '-'
-                            );
-
-                            $back_neck_pain = mysqli_real_escape_string(
-                                $conn,
-                                $row['back_neck_pain']
-                                ?? $row['Back_Neck_Pain']
-                                ?? '-'
-                            );
-
-                            $weight_change_kg = mysqli_real_escape_string(
-                                $conn,
-                                $row['weight_change_kg']
-                                ?? $row['Weight_Change_KG']
-                                ?? $row['weight_change']
-                                ?? 0
-                            );
-
-                            $exercise_hours_weekly = mysqli_real_escape_string(
-                                $conn,
-                                $row['exercise_hours_weekly']
-                                ?? $row['Exercise_Hours_Weekly']
-                                ?? $row['exercise_hours']
-                                ?? 0
-                            );
-
-                            $face_to_face_social_hours_weekly = mysqli_real_escape_string(
-                                $conn,
-                                $row['face_to_face_social_hours_weekly']
-                                ?? $row['Face_to_Face_Social_Hours_Weekly']
-                                ?? $row['face_to_face_social_hours']
-                                ?? 0
-                            );
-
-                            $monthly_game_spending_usd = mysqli_real_escape_string(
-                                $conn,
-                                $row['monthly_game_spending_usd']
-                                ?? $row['Monthly_Game_Spending_USD']
-                                ?? $row['monthly_spending']
-                                ?? 0
-                            );
-
-                            $years_gaming = mysqli_real_escape_string(
-                                $conn,
-                                $row['years_gaming']
-                                ?? $row['Years_Gaming']
-                                ?? $row['gaming_experience_years']
-                                ?? 0
-                            );
-
-                            $academic_work_performance = mysqli_real_escape_string(
-                                $conn,
-                                $row['academic_work_performance']
-                                ?? $row['Academic_Work_Performance']
-                                ?? '-'
-                            );
-
-                            $loss_of_other_interests = mysqli_real_escape_string(
-                                $conn,
-                                $row['loss_of_other_interests']
-                                ?? $row['Loss_of_Other_Interests']
-                                ?? '-'
-                            );
-
-                            $features = [];
-                            foreach (['gender','NationalITy','PlaceofBirth','StageID','GradeID','SectionID','Topic','Semester','Relation','raisedhands','VisITedResources','AnnouncementsView','Discussion','ParentAnsweringSurvey','ParentschoolSatisfaction','StudentAbsenceDays'] as $feature) {
-                                $features[$feature] = $row[$feature] ?? null;
+                                $result[] = [
+                                    'prediction' => $prediction,
+                                    'confidence' => $confidence
+                                ];
                             }
-                            $feature_json = json_encode($features, JSON_UNESCAPED_UNICODE);
-                            $confidence_value = is_numeric($confidence) ? (float)$confidence : null;
-                            $stmt = mysqli_prepare($conn, 'INSERT INTO education_history (user_id, features_json, prediction_result, confidence, algorithm) VALUES (?, ?, ?, ?, ?)');
-                            mysqli_stmt_bind_param($stmt, 'issds', $_SESSION['user_id'], $feature_json, $prediction, $confidence_value, $model);
-                            mysqli_stmt_execute($stmt);
-                            mysqli_stmt_close($stmt);
+
+                            mysqli_stmt_close($insert);
+
+                            if ($saved) {
+                                mysqli_commit($conn);
+                            } else {
+                                mysqli_rollback($conn);
+                                $result = [];
+                            }
                         }
                     }
                 }
-
-            } else {
-
-                $error = "Gagal upload file.";
-
             }
         }
-
-    } else {
-
-        $error = "Silakan pilih file terlebih dahulu.";
-
     }
 }
 ?>
 
 <script src="https://cdn.tailwindcss.com"></script>
-
 <script>
 tailwind.config = {
     important: '#tailwind-scope',
-    corePlugins: {
-        preflight: false,
-    }
-}
+    corePlugins: { preflight: false }
+};
 </script>
 
-<link href="https://unpkg.com/aos@2.3.1/dist/aos.css" rel="stylesheet">
-
-<div id="tailwind-scope"
-     class="text-slate-900 antialiased"
-     style="margin-top: 200px !important;
-            display: block;
-            clear: both;
-            font-family: 'Plus Jakarta Sans', sans-serif;">
-
+<div id="tailwind-scope" class="text-slate-900 antialiased"
+     style="margin-top:200px;display:block;clear:both;font-family:Arial,sans-serif;">
     <div class="max-w-5xl mx-auto px-4 pb-24">
-
-        <div class="text-center mb-12">
-
-            <span class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-pink-50 border border-pink-100 text-xs font-semibold tracking-widest text-pink-600 uppercase mb-5 shadow-sm font-mono">
-
-                <span class="w-2 h-2 rounded-full bg-pink-500 shadow-[0_0_8px_#ec4899]"></span>
-
-                Data Pipeline Sub-System
+        <div class="text-center mb-10">
+            <span class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-blue-50 border border-blue-100 text-xs font-semibold tracking-widest text-blue-600 uppercase mb-5">
+                Academic Performance Prediction
             </span>
-
-            <h1 class="text-4xl md:text-5xl font-black tracking-tight mb-4 bg-gradient-to-r from-purple-600 via-pink-600 to-amber-600 bg-clip-text text-transparent leading-tight">
-
+            <h1 class="text-4xl md:text-5xl font-black tracking-tight mb-4 text-blue-700">
                 Dataset Batch Prediction
-
             </h1>
-
-            <p class="text-slate-600 text-sm md:text-base max-w-xl mx-auto leading-relaxed">
-
-                Upload dataset CSV/XLS/XLSX untuk memproses prediksi risiko gaming addiction.
-
+            <p class="text-slate-600 text-sm md:text-base max-w-xl mx-auto">
+                Upload dataset CSV/XLS/XLSX untuk memprediksi hasil belajar siswa.
+                File harus memiliki 16 kolom fitur akademik.
             </p>
         </div>
 
-        <?php if($error): ?>
-
-            <div class="mb-8 p-5 rounded-2xl border border-red-200 bg-red-50 text-red-600 text-sm font-semibold shadow-sm flex items-center gap-3">
-
-                ⚠️ <?= $error; ?>
-
+        <?php if ($error): ?>
+            <div class="mb-8 p-5 rounded-2xl border border-red-200 bg-red-50 text-red-700 text-sm">
+                ⚠️ <?= htmlspecialchars($error, ENT_QUOTES, 'UTF-8') ?>
             </div>
-
         <?php endif; ?>
 
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-
             <div class="lg:col-span-5">
-
                 <div class="border border-slate-200 rounded-3xl p-6 shadow-lg bg-white">
-
-                    <form method="POST"
-                        enctype="multipart/form-data"
-                        class="space-y-6"
-                        id="predictForm">
-
+                    <form method="POST" enctype="multipart/form-data" class="space-y-6">
                         <div>
-
-                            <label class="text-xs font-bold uppercase tracking-wider text-purple-600 block mb-2 font-mono">
-
-                                [ 01_MODEL_SELECTION ]
-
+                            <label class="text-xs font-bold uppercase tracking-wider text-blue-600 block mb-2">
+                                Pilih Model
                             </label>
-
-                            <select name="model"
-                                    class="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-4 text-sm text-slate-900 focus:outline-none focus:border-purple-400 focus:bg-white"
-                                    required>
-
-                                <option value="DT">Decision Tree</option>
-                                <option value="SVM">SVM</option>
-                                <option value="KNN">K-Nearest Neighbor</option>
-
+                            <select name="model" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-4 text-sm" required>
+                                <option value="DT" <?= $model === 'DT' ? 'selected' : '' ?>>Decision Tree</option>
+                                <option value="SVM" <?= $model === 'SVM' ? 'selected' : '' ?>>Support Vector Machine</option>
+                                <option value="KNN" <?= $model === 'KNN' ? 'selected' : '' ?>>K-Nearest Neighbor</option>
                             </select>
                         </div>
 
                         <div>
-
-                            <label class="text-xs font-bold uppercase tracking-wider text-pink-600 block mb-2 font-mono">
-
-                                [ 02_FILE_SOURCE ]
-
+                            <label class="text-xs font-bold uppercase tracking-wider text-blue-600 block mb-2">
+                                Upload Dataset
                             </label>
-
-                            <div id="drop-zone"
-                                 class="relative flex flex-col items-center justify-center border-2 border-dashed border-slate-300 rounded-2xl p-6 text-center transition-all duration-300 min-h-[220px] bg-slate-50 hover:bg-slate-100 hover:border-pink-300 group">
-
-                                <input type="file"
-                                       name="csv_file"
-                                       id="csv-file-input"
-                                       class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-20"
-                                       accept=".csv,.xls,.xlsx"
-                                       required>
-
-                                <div class="space-y-3 z-10 pointer-events-none"
-                                     id="file-uploader-text">
-
-                                    <div class="text-5xl group-hover:scale-110 transition-transform duration-300">
-                                        📥
-                                    </div>
-
-                                    <div class="space-y-1">
-
-                                        <p class="text-sm font-bold text-slate-700">
-
-                                            Drag and drop file here
-
-                                        </p>
-
-                                        <p class="text-[11px] text-slate-500">
-
-                                            Supports .CSV, .XLS, or .XLSX matrix sheets
-
-                                        </p>
-
-                                    </div>
-                                </div>
-                            </div>
+                            <input type="file" name="csv_file" accept=".csv,.xls,.xlsx" required
+                                   class="w-full border border-dashed border-slate-300 rounded-xl p-5 bg-slate-50">
+                            <p class="text-xs text-slate-500 mt-2">Format CSV, XLS, XLSX. Maksimal 10 MB.</p>
                         </div>
 
-                        <div class="space-y-3">
+                        <button type="submit" name="predict_csv"
+                                class="w-full h-14 rounded-xl bg-blue-600 text-white font-bold hover:bg-blue-700">
+                            Prediksi Dataset
+                        </button>
 
-                            <button type="submit"
-                                    name="predict_csv"
-                                    id="predictBtn"
-                                    class="w-full relative overflow-hidden h-14 rounded-xl bg-gradient-to-r from-purple-600 via-pink-600 to-amber-500 text-white font-black text-xs tracking-widest uppercase shadow-md hover:shadow-lg hover:shadow-pink-500/20 transition-all duration-300 hover:scale-[1.01]">
-
-                                ⚡ Predict
-
-                            </button>
-
-                            <?php if($result): ?>
-
-                                <a href="history.php"
-                                   class="w-full flex items-center justify-center gap-2 h-12 rounded-xl border border-sky-200 bg-sky-50 text-sky-600 font-bold text-xs tracking-widest uppercase hover:bg-sky-100 transition-all duration-300">
-
-                                    📜 View Prediction History
-
-                                </a>
-
-                            <?php endif; ?>
-
-                            <a href="template/template_dataset.csv"
-                               download
-                               class="w-full flex items-center justify-center gap-2 h-12 rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-600 font-bold text-xs tracking-widest uppercase hover:bg-emerald-100 transition-all duration-300">
-
-                                📥 Download Dataset Template
-
+                        <?php if (!empty($result)): ?>
+                            <a href="history.php" class="block text-center p-3 rounded-xl border border-blue-200 bg-blue-50 text-blue-700 font-semibold">
+                                Lihat Riwayat Prediksi
                             </a>
+                        <?php endif; ?>
 
-                        </div>
-
+                        <a href="template/template_dataset.csv" download
+                           class="block text-center p-3 rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-700 font-semibold">
+                            Download Template Dataset
+                        </a>
                     </form>
                 </div>
             </div>
 
             <div class="lg:col-span-7">
+                <div class="border border-slate-200 rounded-3xl p-6 shadow-lg bg-white">
+                    <h3 class="text-base font-bold mb-5 border-b border-slate-100 pb-4">Hasil Prediksi</h3>
 
-                <div class="border border-slate-200 rounded-3xl p-6 shadow-lg min-h-[340px] flex flex-col bg-white">
-
-                    <div class="flex items-center space-x-2.5 mb-6 border-b border-slate-100 pb-4">
-
-                        <span class="w-2.5 h-2.5 rounded-full bg-amber-400 shadow-[0_0_6px_#fbbf24]"></span>
-
-                        <h3 class="text-base font-bold tracking-wide text-slate-900">
-
-                            Predict Results
-
-                        </h3>
-                    </div>
-
-                    <?php if($result): ?>
-
-                        <div class="overflow-x-auto w-full rounded-xl border border-slate-200 flex-grow">
-
-                            <table class="w-full border-collapse text-left text-xs">
-
-                                <thead>
-
-                                    <tr class="border-b border-slate-200 bg-slate-50 font-mono text-purple-600 font-bold">
-
-                                        <th class="px-5 py-3">
-                                            ROW ID
-                                        </th>
-
-                                        <th class="px-5 py-3">
-                                            PREDICTED CLASS
-                                        </th>
-
-                                        <th class="px-5 py-3 text-right">
-                                            CONFIDENCE VALUE
-                                        </th>
-
+                    <?php if (!empty($result)): ?>
+                        <p class="text-sm text-slate-600 mb-3">
+                            Berhasil memprediksi <?= count($result) ?> baris menggunakan model <?= htmlspecialchars($model) ?>.
+                        </p>
+                        <div class="overflow-x-auto rounded-xl border border-slate-200">
+                            <table class="w-full border-collapse text-left text-sm">
+                                <thead class="bg-slate-50 text-blue-700">
+                                    <tr>
+                                        <th class="px-4 py-3">No.</th>
+                                        <th class="px-4 py-3">Predicted Class</th>
+                                        <th class="px-4 py-3 text-right">Confidence</th>
                                     </tr>
                                 </thead>
-
-                                <tbody class="divide-y divide-slate-100 font-medium text-slate-600">
-
-                                    <?php
-                                    $no = 1;
-
-                                    foreach($result as $row):
-
-                                        $prediction = $row['prediction']
-                                            ?? $row['Prediction']
-                                            ?? $row['label']
-                                            ?? "Unknown";
-
-                                        $confidence = $row['confidence']
-                                            ?? $row['Confidence']
-                                            ?? rand(91,99);
-
-                                        $badge = "bg-emerald-50 text-emerald-600 border-emerald-200";
-
-                                        if(str_contains(strtolower($prediction), 'H')){
-                                            $badge = "bg-red-50 text-red-600 border-red-200";
+                                <tbody class="divide-y divide-slate-100">
+                                    <?php foreach ($result as $index => $row): ?>
+                                        <?php
+                                        $class = $row['prediction'];
+                                        $badge = 'bg-emerald-50 text-emerald-700 border-emerald-200';
+                                        if ($class === 'H') {
+                                            $badge = 'bg-red-50 text-red-700 border-red-200';
+                                        } elseif ($class === 'M') {
+                                            $badge = 'bg-amber-50 text-amber-700 border-amber-200';
                                         }
-                                        elseif(str_contains(strtolower($prediction), 'M')){
-                                            $badge = "bg-amber-50 text-amber-600 border-amber-200";
-                                        }
-                                    ?>
-
-                                    <tr class="hover:bg-slate-50 transition duration-150">
-
-                                        <td class="px-5 py-4 font-mono text-slate-400">
-
-                                            #<?= str_pad($no++, 3, "0", STR_PAD_LEFT); ?>
-
-                                        </td>
-
-                                        <td class="px-5 py-4">
-
-                                            <span class="inline-block px-3 py-1 rounded-full text-[10px] font-bold tracking-wide border <?= $badge; ?>">
-
-                                                <?= $prediction; ?>
-
-                                            </span>
-
-                                        </td>
-
-                                        <td class="px-5 py-4 font-bold text-right font-mono text-slate-700">
-
-                                            <?= $confidence; ?>%
-
-                                        </td>
-
-                                    </tr>
-
+                                        ?>
+                                        <tr>
+                                            <td class="px-4 py-3"><?= $index + 1 ?></td>
+                                            <td class="px-4 py-3">
+                                                <span class="inline-block px-3 py-1 rounded-full border <?= $badge ?>">
+                                                    <?= htmlspecialchars($class, ENT_QUOTES, 'UTF-8') ?>
+                                                </span>
+                                            </td>
+                                            <td class="px-4 py-3 text-right">
+                                                <?= $row['confidence'] !== null
+                                                    ? htmlspecialchars((string)$row['confidence'], ENT_QUOTES, 'UTF-8') . '%'
+                                                    : 'N/A' ?>
+                                            </td>
+                                        </tr>
                                     <?php endforeach; ?>
-
                                 </tbody>
                             </table>
                         </div>
-
                     <?php else: ?>
-
-                        <div class="flex-grow flex flex-col items-center justify-center border border-dashed border-slate-200 rounded-xl p-8 bg-slate-50">
-
-                            <span class="text-4xl opacity-50 mb-4 grayscale">
-                                📊
-                            </span>
-
-                            <h5 class="text-xs font-bold tracking-wider text-slate-400 font-mono uppercase">
-
-                                [ Awaiting Prediction Results ]
-
-                            </h5>
-
+                        <div class="text-center border border-dashed border-slate-200 rounded-xl p-10 bg-slate-50 text-slate-500">
+                            Hasil prediksi akan muncul di sini setelah dataset diproses.
                         </div>
-
                     <?php endif; ?>
-
                 </div>
             </div>
         </div>
     </div>
 </div>
 
-<script>
-const fileInput = document.getElementById('csv-file-input');
-const uploaderText = document.getElementById('file-uploader-text');
-
-fileInput.addEventListener('change', () => {
-
-    if(fileInput.files.length > 0){
-
-        let file = fileInput.files[0];
-
-        uploaderText.innerHTML = `
-            <div class="text-5xl">📄</div>
-
-            <div>
-                <p class="text-sm font-bold text-pink-600">
-                    ${file.name}
-                </p>
-
-                <p class="text-[10px] text-emerald-600 mt-1">
-                    ✓ File siap diproses
-                </p>
-            </div>
-        `;
-    }
-});
-</script>
-
-<style>
-
-html,
-body{
-    background: #f8fafc !important; /* Tailwind slate-50 */
-    color: #0f172a !important; /* Tailwind slate-900 */
-}
-
-body::before{
-    content: "";
-    position: fixed;
-    inset: 0;
-    background:
-        radial-gradient(circle at top left,
-        rgba(168,85,247,0.06),
-        transparent 30%),
-
-        radial-gradient(circle at bottom right,
-        rgba(236,72,153,0.06),
-        transparent 30%);
-    pointer-events: none;
-    z-index: -1;
-}
-
-#tailwind-scope{
-    min-height: 100vh;
-}
-
-</style>
-
-<?php include 'components/footer.php'; ?>
+<?php include __DIR__ . '/components/footer.php'; ?>
