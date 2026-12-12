@@ -7,73 +7,59 @@ if (!isset($_SESSION['user_id'])) {
     exit;
 }
 
-// Pastikan Halaman 1 sudah diisi
-$requiredStep1 = [
-    'gender',
-    'NationalITy',
-    'PlaceofBirth',
-    'StageID',
-    'GradeID',
-    'SectionID'
-];
-
-if (!isset($_SESSION['prediction_data'])) {
-    header('Location: predict_manual.php');
-    exit;
-}
-
-foreach ($requiredStep1 as $key) {
-    if (!isset($_SESSION['prediction_data'][$key])) {
-        header('Location: predict_manual.php');
-        exit;
-    }
-}
-
-// Pilihan sesuai dataset xAPI-Edu-Data
+// Pilihan kategori berdasarkan dataset xAPI-Edu-Data
 $fields = [
-    'Topic' => [
-        'Arabic', 'Biology', 'Chemistry', 'English',
-        'French', 'Geology', 'History', 'IT',
-        'Math', 'Quran', 'Science', 'Spanish'
+    'gender' => ['M', 'F'],
+
+    'NationalITy' => [
+        'KW', 'lebanon', 'Egypt', 'SaudiArabia',
+        'USA', 'Jordan', 'venzuela', 'Iran',
+        'Tunis', 'Morocco', 'Syria', 'Palestine',
+        'Iraq', 'Lybia'
     ],
 
-    'Semester' => ['F', 'S'],
-    'Relation' => ['Father', 'Mum'],
-    'ParentAnsweringSurvey' => ['Yes', 'No'],
-    'ParentschoolSatisfaction' => ['Good', 'Bad'],
-    'StudentAbsenceDays' => ['Under-7', 'Above-7']
+    'PlaceofBirth' => [
+        'KuwaIT', 'lebanon', 'Egypt', 'SaudiArabia',
+        'USA', 'Jordan', 'venzuela', 'Iran',
+        'Tunis', 'Morocco', 'Syria', 'Iraq',
+        'Palestine', 'Lybia'
+    ],
+
+    'StageID' => [
+        'lowerlevel', 'MiddleSchool', 'HighSchool'
+    ],
+
+    'GradeID' => [
+        'G-02', 'G-04', 'G-05', 'G-06', 'G-07',
+        'G-08', 'G-09', 'G-10', 'G-11', 'G-12'
+    ],
+
+    'SectionID' => ['A', 'B', 'C']
 ];
 
 $fieldLabels = [
-    'Topic' => 'Mata Pelajaran',
-    'Semester' => 'Semester',
-    'Relation' => 'Hubungan dengan Orang Tua',
-    'ParentAnsweringSurvey' => 'Orang Tua Mengisi Survei',
-    'ParentschoolSatisfaction' => 'Kepuasan Orang Tua terhadap Sekolah',
-    'StudentAbsenceDays' => 'Jumlah Hari Ketidakhadiran'
-];
-
-$fieldDescriptions = [
-    'Topic' => 'Mata pelajaran yang sedang dipelajari siswa.',
-    'Semester' => 'Semester pembelajaran yang sedang berlangsung.',
-    'Relation' => 'Anggota keluarga yang menjadi wali atau pendamping siswa.',
-    'ParentAnsweringSurvey' => 'Apakah orang tua telah mengisi survei sekolah.',
-    'ParentschoolSatisfaction' => 'Penilaian orang tua terhadap sekolah.',
-    'StudentAbsenceDays' => 'Jumlah hari siswa tidak hadir selama periode pengamatan.'
+    'gender' => 'Jenis Kelamin',
+    'NationalITy' => 'Kewarganegaraan',
+    'PlaceofBirth' => 'Tempat Lahir',
+    'StageID' => 'Jenjang Pendidikan',
+    'GradeID' => 'Tingkat Kelas',
+    'SectionID' => 'Kelompok Kelas'
 ];
 
 $error = null;
 
-// Proses penyimpanan Halaman 2
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+// Ambil data sebelumnya dari session
+$previousData = $_SESSION['prediction_data'] ?? [];
 
+// Proses penyimpanan Halaman 1
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $data = [];
 
     foreach ($fields as $key => $options) {
-        $value = $_POST[$key] ?? '';
+        $value = trim($_POST[$key] ?? '');
 
         if (!in_array($value, $options, true)) {
-            $error = "Pilihan " . $fieldLabels[$key] . " tidak valid.";
+            $error = 'Pilihan ' . $fieldLabels[$key] . ' tidak valid.';
             break;
         }
 
@@ -81,22 +67,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if (!$error) {
-
-        // Tambahkan data halaman 2 tanpa menghapus data halaman 1
+        // Simpan enam fitur ke session
         $_SESSION['prediction_data'] = array_merge(
-            $_SESSION['prediction_data'],
+            $_SESSION['prediction_data'] ?? [],
             $data
         );
 
-        // Lanjut ke halaman 3
-        header('Location: predict_manual_3.php');
+        header('Location: predict_manual_2.php');
         exit;
     }
+
+    // Pertahankan input ketika validasi gagal
+    $previousData = array_merge($previousData, $_POST);
 }
 
-// Nilai pilihan sebelumnya
-function selectedValue($key, $value) {
-    return (($_POST[$key] ?? '') === $value) ? 'selected' : '';
+// Fungsi pilihan dropdown
+function selectedValue($key, $value, $previousData) {
+    return (($previousData[$key] ?? '') === $value)
+        ? 'selected'
+        : '';
 }
 
 include 'components/header.php';
@@ -164,7 +153,6 @@ include 'components/header.php';
     right: 12%;
     height: 3px;
     background: #334155;
-    z-index: 0;
 }
 
 .progress-step {
@@ -189,12 +177,6 @@ include 'components/header.php';
     font-weight: 800;
 }
 
-.progress-step.completed .step-number {
-    background: #0ea5e9;
-    border-color: #0ea5e9;
-    color: white;
-}
-
 .progress-step.active .step-number {
     background: #38bdf8;
     border-color: #38bdf8;
@@ -208,8 +190,7 @@ include 'components/header.php';
     font-weight: 700;
 }
 
-.progress-step.active .step-label,
-.progress-step.completed .step-label {
+.progress-step.active .step-label {
     color: #7dd3fc;
 }
 
@@ -221,10 +202,6 @@ include 'components/header.php';
     border-radius: 22px;
     padding: 30px;
     box-shadow: 0 18px 45px rgba(0, 0, 0, .2);
-}
-
-.form-section {
-    margin-bottom: 30px;
 }
 
 .section-title {
@@ -266,8 +243,8 @@ include 'components/header.php';
 
 .form-grid {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 22px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 20px;
 }
 
 .form-group {
@@ -306,14 +283,6 @@ include 'components/header.php';
     color: #e2e8f0;
 }
 
-.field-description {
-    display: block;
-    color: #64748b;
-    font-size: 10px;
-    margin-top: 7px;
-    line-height: 1.6;
-}
-
 /* INFO */
 
 .info-box {
@@ -336,46 +305,26 @@ include 'components/header.php';
     margin-top: 2px;
 }
 
-/* BUTTONS */
+/* BUTTON */
 
-.form-buttons {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 14px;
-    margin-top: 25px;
-}
-
-.btn-back,
 .btn-next {
+    width: 100%;
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 9px;
+    gap: 10px;
+    border: none;
     border-radius: 12px;
     padding: 15px;
+    margin-top: 25px;
+    background: linear-gradient(135deg, #38bdf8, #818cf8);
+    color: #0f172a;
     font-family: inherit;
     font-size: 13px;
     font-weight: 800;
-    text-decoration: none;
+    letter-spacing: .5px;
     cursor: pointer;
     transition: .25s ease;
-}
-
-.btn-back {
-    background: #0f1b2e;
-    border: 1px solid #334155;
-    color: #cbd5e1;
-}
-
-.btn-back:hover {
-    border-color: #38bdf8;
-    color: #7dd3fc;
-}
-
-.btn-next {
-    border: none;
-    background: linear-gradient(135deg, #38bdf8, #818cf8);
-    color: #0f172a;
 }
 
 .btn-next:hover {
@@ -397,14 +346,14 @@ include 'components/header.php';
     .prediction-card {
         padding: 22px 17px;
     }
+
+    .form-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
 }
 
 @media (max-width: 480px) {
     .form-grid {
-        grid-template-columns: 1fr;
-    }
-
-    .form-buttons {
         grid-template-columns: 1fr;
     }
 
@@ -420,7 +369,6 @@ include 'components/header.php';
 
 <main class="prediction-page">
 
-    <!-- HEADING -->
     <div class="prediction-heading">
         <span class="eyebrow">
             <i class="bi bi-cpu me-1"></i>
@@ -430,8 +378,8 @@ include 'components/header.php';
         <h1>Prediksi Hasil Belajar</h1>
 
         <p>
-            Lengkapi informasi akademik dan keterlibatan orang tua
-            untuk melanjutkan proses prediksi hasil belajar siswa.
+            Lengkapi informasi dasar siswa untuk memulai proses
+            klasifikasi hasil belajar menggunakan model Machine Learning.
         </p>
     </div>
 
@@ -439,14 +387,12 @@ include 'components/header.php';
     <div class="progress-wrapper">
         <div class="progress-steps">
 
-            <div class="progress-step completed">
-                <div class="step-number">
-                    <i class="bi bi-check-lg"></i>
-                </div>
+            <div class="progress-step active">
+                <div class="step-number">1</div>
                 <div class="step-label">Informasi Siswa</div>
             </div>
 
-            <div class="progress-step active">
+            <div class="progress-step">
                 <div class="step-number">2</div>
                 <div class="step-label">Informasi Akademik</div>
             </div>
@@ -468,23 +414,22 @@ include 'components/header.php';
 
     <form method="POST" class="prediction-card">
 
-        <!-- ACADEMIC INFORMATION -->
         <section class="form-section">
 
             <div class="section-title">
                 <div class="section-icon">
-                    <i class="bi bi-book"></i>
+                    <i class="bi bi-person-vcard"></i>
                 </div>
 
                 <div>
-                    <h3>Informasi Akademik</h3>
-                    <p>Informasi mengenai mata pelajaran dan semester</p>
+                    <h3>Informasi Siswa</h3>
+                    <p>Masukkan informasi dasar mengenai siswa</p>
                 </div>
             </div>
 
             <div class="form-grid">
 
-                <?php foreach (['Topic', 'Semester'] as $key): ?>
+                <?php foreach ($fields as $key => $options): ?>
 
                     <div class="form-group">
 
@@ -501,11 +446,11 @@ include 'components/header.php';
                                 Pilih <?= htmlspecialchars($fieldLabels[$key]) ?>
                             </option>
 
-                            <?php foreach ($fields[$key] as $value): ?>
+                            <?php foreach ($options as $value): ?>
 
                                 <option
                                     value="<?= htmlspecialchars($value, ENT_QUOTES, 'UTF-8') ?>"
-                                    <?= selectedValue($key, $value) ?>>
+                                    <?= selectedValue($key, $value, $previousData) ?>>
 
                                     <?= htmlspecialchars($value, ENT_QUOTES, 'UTF-8') ?>
 
@@ -515,110 +460,29 @@ include 'components/header.php';
 
                         </select>
 
-                        <small class="field-description">
-                            <?= htmlspecialchars($fieldDescriptions[$key]) ?>
-                        </small>
-
                     </div>
 
                 <?php endforeach; ?>
 
             </div>
+
         </section>
 
-        <!-- PARENT INFORMATION -->
-        <section class="form-section">
-
-            <div class="section-title">
-                <div class="section-icon">
-                    <i class="bi bi-people"></i>
-                </div>
-
-                <div>
-                    <h3>Informasi Orang Tua</h3>
-                    <p>Informasi keterlibatan orang tua dalam pendidikan siswa</p>
-                </div>
-            </div>
-
-            <div class="form-grid">
-
-                <?php
-                $parentFields = [
-                    'Relation',
-                    'ParentAnsweringSurvey',
-                    'ParentschoolSatisfaction',
-                    'StudentAbsenceDays'
-                ];
-
-                foreach ($parentFields as $key):
-                ?>
-
-                    <div class="form-group">
-
-                        <label for="<?= htmlspecialchars($key) ?>">
-                            <?= htmlspecialchars($fieldLabels[$key]) ?>
-                        </label>
-
-                        <select
-                            name="<?= htmlspecialchars($key) ?>"
-                            id="<?= htmlspecialchars($key) ?>"
-                            required>
-
-                            <option value="">
-                                Pilih <?= htmlspecialchars($fieldLabels[$key]) ?>
-                            </option>
-
-                            <?php foreach ($fields[$key] as $value): ?>
-
-                                <option
-                                    value="<?= htmlspecialchars($value, ENT_QUOTES, 'UTF-8') ?>"
-                                    <?= selectedValue($key, $value) ?>>
-
-                                    <?= htmlspecialchars($value, ENT_QUOTES, 'UTF-8') ?>
-
-                                </option>
-
-                            <?php endforeach; ?>
-
-                        </select>
-
-                        <small class="field-description">
-                            <?= htmlspecialchars($fieldDescriptions[$key]) ?>
-                        </small>
-
-                    </div>
-
-                <?php endforeach; ?>
-
-            </div>
-        </section>
-
-        <!-- INFORMATION -->
         <div class="info-box">
             <i class="bi bi-info-circle-fill"></i>
 
             <div>
                 <strong style="color:#7dd3fc;">Informasi pengisian</strong><br>
-                Pastikan informasi akademik dan orang tua sudah sesuai.
-                Setelah melanjutkan, kamu akan mengisi aktivitas pembelajaran
-                dan memilih model prediksi pada tahap terakhir.
+                Pastikan seluruh informasi siswa sudah sesuai.
+                Data akan digunakan bersama informasi akademik dan
+                aktivitas belajar pada tahap selanjutnya.
             </div>
         </div>
 
-        <!-- BUTTONS -->
-        <div class="form-buttons">
-
-            <a href="predict_manual.php" class="btn-back">
-                <i class="bi bi-arrow-left"></i>
-                Kembali
-            </a>
-
-            <button type="submit" class="btn-next">
-                Lanjutkan ke Aktivitas Belajar
-                <i class="bi bi-arrow-right"></i>
-            </button>
-
-        </div>
+        <button type="submit" class="btn-next">
+            Lanjutkan ke Informasi Akademik
+            <i class="bi bi-arrow-right"></i>
+        </button>
 
     </form>
 
