@@ -1,4 +1,3 @@
-
 <?php
 session_start();
 
@@ -320,74 +319,76 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 
-    // Jalankan Python
-    if (!$error) {
+   
 
-        $tmp = tempnam(sys_get_temp_dir(), 'edu_');
+// Jalankan Python
+if (!$error) {
 
-        if ($tmp === false) {
+    $tmp = tempnam(sys_get_temp_dir(), 'edu_');
 
-            $error = 'Gagal membuat file sementara.';
+    if ($tmp === false) {
+
+        $error = 'Gagal membuat file sementara.';
+
+    } else {
+
+        $jsonData = json_encode(
+            $data,
+            JSON_UNESCAPED_UNICODE
+        );
+
+        if (
+            $jsonData === false ||
+            file_put_contents($tmp, $jsonData) === false
+        ) {
+
+            $error = 'Gagal menyiapkan data untuk prediksi.';
+            @unlink($tmp);
 
         } else {
 
-            $jsonData = json_encode(
-                $data,
-                JSON_UNESCAPED_UNICODE
-            );
+            $python = __DIR__ . '/venv/bin/python';
+$script = __DIR__ . '/predict_manual.py';
 
-            if (
-                $jsonData === false ||
-                file_put_contents($tmp, $jsonData) === false
-            ) {
+$cmd = escapeshellarg($python) . ' '
+    . escapeshellarg($script) . ' '
+    . escapeshellarg($model) . ' '
+    . escapeshellarg($tmp) . ' 2>&1';
 
-                $error = 'Gagal menyiapkan data untuk prediksi.';
-                @unlink($tmp);
+$raw = shell_exec($cmd);
+            $raw = shell_exec($cmd);
+
+            @unlink($tmp);
+
+            $decoded = json_decode(trim((string) $raw), true);
+
+            if (!is_array($decoded)) {
+
+                $error = 'Hasil Python tidak dapat dibaca. Detail: '
+                    . htmlspecialchars((string) $raw, ENT_QUOTES, 'UTF-8');
+
+            } elseif (isset($decoded['error'])) {
+
+                $error = 'Prediksi gagal: ' . $decoded['error'];
+
+            } elseif (!isset($decoded['prediction'])) {
+
+                $error = 'Python tidak mengembalikan hasil prediksi.';
 
             } else {
 
-                $script = __DIR__ . '/predict_manual.py';
+                $pred = strtoupper(
+                    trim((string) $decoded['prediction'])
+                );
 
-                $cmd = 'py '
-                    . escapeshellarg($script)
-                    . ' '
-                    . escapeshellarg($model)
-                    . ' '
-                    . escapeshellarg($tmp)
-                    . ' 2>&1';
-
-                $raw = shell_exec($cmd);
-
-                @unlink($tmp);
-
-                $decoded = json_decode(trim((string) $raw), true);
-
-                if (!is_array($decoded)) {
-
-                    $error = 'Hasil Python tidak dapat dibaca. Periksa konfigurasi Python.';
-
-                } elseif (isset($decoded['error'])) {
-
-                    $error = 'Prediksi gagal: ' . $decoded['error'];
-
-                } elseif (!isset($decoded['prediction'])) {
-
-                    $error = 'Python tidak mengembalikan hasil prediksi.';
-
-                } else {
-
-                    $pred = strtoupper(
-                        trim((string) $decoded['prediction'])
-                    );
-
-                    if (!array_key_exists($pred, $resultInfo)) {
-                        $error = 'Kategori hasil prediksi tidak dikenali.';
-                        $pred = null;
-                    }
+                if (!array_key_exists($pred, $resultInfo)) {
+                    $error = 'Kategori hasil prediksi tidak dikenali.';
+                    $pred = null;
                 }
             }
         }
     }
+}
 
     /* =========================================
        9. SIMPAN HASIL KE DATABASE
@@ -487,16 +488,18 @@ include 'components/header.php';
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
 
 <style>
+body { background: #f3f7f7 !important; }
+
 .pm {
     --pm-ink: #0f2027;
-    --pm-surface: #14292f;
-    --pm-surface-2: #1b343b;
-    --pm-line: #2b4850;
-    --pm-chalk: #eef1ea;
-    --pm-muted: #9db6ba;
+    --pm-surface: #ffffff;
+    --pm-surface-2: #f6f9f9;
+    --pm-line: #d5e1e2;
+    --pm-chalk: #0f2027;
+    --pm-muted: #50676d;
     --pm-amber: #f5b942;
-    --pm-mint: #6fd3b5;
-    --pm-danger: #ff9b8a;
+    --pm-mint: #12806a;
+    --pm-danger: #b3261e;
 
     max-width: 1120px;
     margin: 40px auto 80px;
@@ -574,7 +577,7 @@ include 'components/header.php';
     color: var(--pm-muted);
 }
 
-.pm-steps .is-done .pm-step-dot { background: var(--pm-mint); border-color: var(--pm-mint); color: var(--pm-ink); }
+.pm-steps .is-done .pm-step-dot { background: var(--pm-mint); border-color: var(--pm-mint); color: #ffffff; }
 .pm-steps .is-current .pm-step-dot { background: var(--pm-amber); border-color: var(--pm-amber); color: var(--pm-ink); }
 
 .pm-step-text strong { display: block; font-size: 14px; font-weight: 600; color: var(--pm-muted); line-height: 32px; }
@@ -588,13 +591,14 @@ include 'components/header.php';
 /* ---------- Kartu siswa ---------- */
 
 .pm-idcard {
-    background: var(--pm-chalk);
+    background: #ffffff;
+    border: 1px solid var(--pm-line);
     color: var(--pm-ink);
     border-radius: 18px;
     padding: 20px 20px 18px;
     position: relative;
     overflow: hidden;
-    box-shadow: 0 22px 40px -22px rgba(0, 0, 0, .65);
+    box-shadow: 0 22px 40px -22px rgba(15, 32, 39, .25);
 }
 
 .pm-idcard::before {
@@ -689,7 +693,7 @@ include 'components/header.php';
     transition: border-color .2s;
 }
 
-.pm-num:hover { border-color: #44707a; }
+.pm-num:hover { border-color: #8fb0b5; }
 
 .pm-num:focus-visible,
 .pm-range:focus-visible {
@@ -698,7 +702,7 @@ include 'components/header.php';
     border-color: var(--pm-mint);
 }
 
-.pm-range { width: 100%; accent-color: var(--pm-amber); cursor: pointer; }
+.pm-range { width: 100%; accent-color: #b7791f; cursor: pointer; }
 
 .pm-hint { margin: 6px 0 0; font-size: 12.5px; line-height: 1.5; color: var(--pm-muted); }
 
@@ -723,7 +727,7 @@ include 'components/header.php';
     transition: border-color .2s, background .2s;
 }
 
-.pm-tile:hover .pm-tile-body { border-color: #44707a; }
+.pm-tile:hover .pm-tile-body { border-color: #8fb0b5; }
 
 .pm-tile-mark {
     min-width: 52px;
@@ -735,15 +739,15 @@ include 'components/header.php';
     font-family: 'Bricolage Grotesque', sans-serif;
     font-weight: 800;
     font-size: 16px;
-    background: var(--pm-ink);
-    color: var(--pm-amber);
+    background: #fdf0d0;
+    color: #855600;
     transition: background .2s, color .2s;
 }
 
 .pm-tile-text strong { display: block; font-size: 14.5px; font-weight: 700; }
 .pm-tile-text small { display: block; margin-top: 3px; font-size: 12.5px; color: var(--pm-muted); line-height: 1.45; }
 
-.pm-tile input:checked + .pm-tile-body { border-color: var(--pm-amber); background: rgba(245, 185, 66, .1); }
+.pm-tile input:checked + .pm-tile-body { border-color: var(--pm-amber); background: rgba(245, 185, 66, .14); }
 .pm-tile input:checked + .pm-tile-body .pm-tile-mark { background: var(--pm-amber); color: var(--pm-ink); }
 
 .pm-tile input:focus-visible + .pm-tile-body { outline: 3px solid var(--pm-mint); outline-offset: 2px; }
@@ -754,8 +758,8 @@ include 'components/header.php';
     margin: 0 0 22px;
     padding: 14px 16px;
     border-radius: 12px;
-    background: rgba(255, 155, 138, .12);
-    border: 1px solid rgba(255, 155, 138, .45);
+    background: #fdecea;
+    border: 1px solid #f2b8b5;
     color: var(--pm-danger);
     font-size: 14px;
     font-weight: 500;
@@ -795,7 +799,7 @@ include 'components/header.php';
 .pm-btn:active { transform: translateY(1px); }
 
 .pm-btn-ghost { background: transparent; color: var(--pm-chalk); border: 2px solid var(--pm-line); }
-.pm-btn-ghost:hover { border-color: #44707a; color: var(--pm-chalk); }
+.pm-btn-ghost:hover { border-color: #8fb0b5; color: var(--pm-chalk); }
 
 .pm-btn:focus-visible,
 .pm-btn-ghost:focus-visible { outline: 3px solid var(--pm-mint); outline-offset: 3px; }
@@ -815,13 +819,14 @@ include 'components/header.php';
 
 .pm-result.middle { --tone: var(--pm-amber); }
 .pm-result.low { --tone: var(--pm-danger); }
+.pm-result.middle .pm-stamp { color: var(--pm-ink); }
 
 .pm-stamp {
     width: 150px;
     height: 150px;
     border-radius: 24px;
     background: var(--tone);
-    color: var(--pm-ink);
+    color: #ffffff;
     display: grid;
     place-items: center;
     font-family: 'Bricolage Grotesque', sans-serif;
@@ -844,6 +849,8 @@ include 'components/header.php';
 
 .pm-result h2 small { font-size: .5em; font-weight: 600; color: var(--pm-muted); letter-spacing: 0; margin-left: 6px; }
 
+.pm-result.middle h2 { color: #855600; }
+
 .pm-result-desc { margin: 12px 0 0; font-size: 14.5px; line-height: 1.7; color: var(--pm-chalk); max-width: 62ch; }
 
 .pm-meter { margin-top: 22px; }
@@ -851,7 +858,7 @@ include 'components/header.php';
 .pm-meter-top { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; color: var(--pm-muted); margin-bottom: 8px; }
 .pm-meter-top strong { font-size: 20px; color: var(--pm-chalk); font-family: 'Bricolage Grotesque', sans-serif; }
 
-.pm-meter-track { height: 10px; border-radius: 10px; background: var(--pm-ink); overflow: hidden; }
+.pm-meter-track { height: 10px; border-radius: 10px; background: #e3ecec; overflow: hidden; }
 .pm-meter-track span { display: block; height: 100%; background: var(--tone); border-radius: 10px; }
 
 .pm-algo { margin: 18px 0 0; font-size: 13.5px; color: var(--pm-muted); }
@@ -877,7 +884,7 @@ include 'components/header.php';
 .pm-sum { padding: 20px 0 6px; }
 .pm-sum + .pm-sum { border-top: 1px solid var(--pm-line); }
 
-.pm-sum h3 { margin: 0 0 8px; font-size: 15px; font-weight: 700; color: var(--pm-amber); }
+.pm-sum h3 { margin: 0 0 8px; font-size: 15px; font-weight: 700; color: #855600; }
 
 .pm-sum dl { margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 32px; }
 

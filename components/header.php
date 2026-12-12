@@ -24,18 +24,32 @@ $base_path = $in_admin_dir ? '../' : '';
 
     <style>
         /* =========================================
-           GLOBAL NAVY THEME
+           GLOBAL BRIGHT THEME
         ========================================= */
+
+        :root {
+            --bg: #f6f9fe;
+            --surface: #ffffff;
+            --ink-900: #0f172a;
+            --ink-700: #334155;
+            --ink-500: #64748b;
+            --ink-400: #94a3b8;
+            --line: #e2e8f0;
+            --brand: #0ea5e9;
+            --brand-dark: #0284c7;
+            --accent: #6366f1;
+            --brand-soft: #e0f2fe;
+        }
 
         html {
             min-height: 100%;
-            background: #0f172a !important;
+            background: var(--bg) !important;
         }
 
         body {
             min-height: 100vh;
-            background: #0f172a !important;
-            color: #e2e8f0;
+            background: var(--bg) !important;
+            color: var(--ink-700);
             margin: 0;
             padding: 0;
             padding-top: 100px;
@@ -57,23 +71,40 @@ $base_path = $in_admin_dir ? '../' : '';
             z-index: 1030;
 
             padding: 12px 22px;
-            border-radius: 18px;
+            border-radius: 20px;
 
-            background: rgba(15, 23, 42, 0.88) !important;
-            backdrop-filter: blur(18px);
-            -webkit-backdrop-filter: blur(18px);
+            background: rgba(255, 255, 255, 0.86) !important;
+            backdrop-filter: blur(20px) saturate(1.4);
+            -webkit-backdrop-filter: blur(20px) saturate(1.4);
 
-            border: 1px solid rgba(125, 211, 252, 0.22) !important;
+            border: 1px solid rgba(255, 255, 255, 0.9) !important;
 
             box-shadow:
-                0 14px 34px rgba(0, 0, 0, 0.35),
-                0 0 20px rgba(14, 165, 233, 0.06);
+                0 1px 2px rgba(15, 23, 42, 0.05),
+                0 14px 40px rgba(30, 64, 175, 0.14),
+                0 0 0 1px rgba(14, 165, 233, 0.10);
 
             transition: all 0.3s ease;
         }
 
+        /* Garis aksen gradient tipis di tepi atas navbar */
+        .custom-navbar::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 28px;
+            right: 28px;
+            height: 3px;
+            border-radius: 0 0 6px 6px;
+            background: linear-gradient(90deg, #0ea5e9, #6366f1, #ec4899);
+            pointer-events: none;
+        }
+
         .custom-navbar:hover {
-            border-color: rgba(125, 211, 252, 0.38) !important;
+            box-shadow:
+                0 1px 2px rgba(15, 23, 42, 0.05),
+                0 18px 48px rgba(30, 64, 175, 0.20),
+                0 0 0 1px rgba(14, 165, 233, 0.22);
         }
 
         /* =========================================
@@ -81,16 +112,36 @@ $base_path = $in_admin_dir ? '../' : '';
         ========================================= */
 
         .custom-navbar .navbar-brand {
+            display: inline-flex;
+            align-items: center;
             font-family: 'Space Mono', monospace;
             font-weight: 700;
             font-size: 1.25rem;
-            color: #f8fafc !important;
+            color: var(--ink-900) !important;
             letter-spacing: -0.02em;
             transition: color 0.2s ease;
         }
 
+        .custom-navbar .navbar-brand i {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 38px;
+            height: 38px;
+            border-radius: 12px;
+            background: linear-gradient(135deg, #0ea5e9 0%, #6366f1 100%);
+            color: #ffffff;
+            font-size: 1.15rem;
+            box-shadow: 0 8px 18px rgba(14, 165, 233, 0.35);
+            transition: transform 0.3s ease;
+        }
+
         .custom-navbar .navbar-brand:hover {
-            color: #38bdf8 !important;
+            color: var(--brand-dark) !important;
+        }
+
+        .custom-navbar .navbar-brand:hover i {
+            transform: rotate(-8deg) scale(1.08);
         }
 
         /* =========================================
@@ -98,26 +149,62 @@ $base_path = $in_admin_dir ? '../' : '';
         ========================================= */
 
         .custom-navbar .nav-link {
-            color: #cbd5e1 !important;
+            position: relative;
+            color: var(--ink-500) !important;
             font-family: 'Plus Jakarta Sans', sans-serif;
             font-size: 13px;
             font-weight: 600;
 
             padding: 10px 14px !important;
-            border-radius: 10px;
+            border-radius: 12px;
 
             transition: all 0.2s ease;
         }
 
         .custom-navbar .nav-link:hover,
-        .custom-navbar .nav-link:focus,
-        .custom-navbar .nav-link.active {
-            color: #ffffff !important;
-            background: rgba(56, 189, 248, 0.14);
+        .custom-navbar .nav-link:focus {
+            color: var(--brand-dark) !important;
+            background: var(--brand-soft);
         }
 
         .custom-navbar .nav-link.active {
+            color: var(--brand-dark) !important;
             font-weight: 800;
+            background: linear-gradient(135deg, #e0f2fe 0%, #e0e7ff 100%);
+        }
+
+        /* Titik penanda menu aktif */
+        .custom-navbar .nav-link.active::after {
+            content: '';
+            position: absolute;
+            left: 50%;
+            bottom: 3px;
+            width: 18px;
+            height: 3px;
+            transform: translateX(-50%);
+            border-radius: 6px;
+            background: linear-gradient(90deg, #0ea5e9, #6366f1);
+        }
+
+        .custom-navbar .dropdown-toggle::after {
+            vertical-align: 0.15em;
+        }
+
+        .custom-navbar .nav-link.dropdown-toggle.active::after {
+            position: static;
+            width: auto;
+            height: auto;
+            transform: none;
+            border-radius: 0;
+            background: none;
+            content: '';
+            display: inline-block;
+            margin-left: .255em;
+            vertical-align: .255em;
+            border-top: .3em solid;
+            border-right: .3em solid transparent;
+            border-bottom: 0;
+            border-left: .3em solid transparent;
         }
 
         /* =========================================
@@ -125,18 +212,24 @@ $base_path = $in_admin_dir ? '../' : '';
         ========================================= */
 
         .custom-navbar .navbar-toggler {
-            border: 1px solid rgba(148, 163, 184, 0.4);
-            border-radius: 10px;
+            border: 1.5px solid var(--line);
+            background: #ffffff;
+            border-radius: 12px;
             padding: 7px 10px;
             box-shadow: none !important;
+            transition: all 0.2s ease;
+        }
+
+        .custom-navbar .navbar-toggler:hover {
+            border-color: var(--brand);
         }
 
         .custom-navbar .navbar-toggler:focus {
-            box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.15) !important;
+            box-shadow: 0 0 0 4px rgba(14, 165, 233, 0.16) !important;
         }
 
         .custom-navbar .navbar-toggler-icon {
-            filter: invert(1) brightness(1.8);
+            filter: none;
         }
 
         /* =========================================
@@ -144,34 +237,35 @@ $base_path = $in_admin_dir ? '../' : '';
         ========================================= */
 
         .custom-navbar .dropdown-menu {
-            background: #1e293b !important;
-            border: 1px solid rgba(125, 211, 252, 0.2) !important;
+            background: #ffffff !important;
+            border: 1px solid var(--line) !important;
 
-            box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35);
+            box-shadow: 0 18px 40px rgba(30, 64, 175, 0.16);
 
             padding: 8px;
-            border-radius: 12px;
-            margin-top: 10px;
+            border-radius: 16px;
+            margin-top: 12px;
         }
 
         .custom-navbar .dropdown-item {
-            color: #e2e8f0 !important;
-            border-radius: 8px;
+            color: var(--ink-700) !important;
+            border-radius: 10px;
             padding: 10px 12px;
             font-size: 13px;
-            font-weight: 500;
+            font-weight: 600;
 
             transition: all 0.2s ease;
         }
 
         .custom-navbar .dropdown-item:hover,
         .custom-navbar .dropdown-item:focus {
-            background: rgba(56, 189, 248, 0.16) !important;
-            color: #ffffff !important;
+            background: linear-gradient(135deg, #e0f2fe 0%, #e0e7ff 100%) !important;
+            color: var(--brand-dark) !important;
+            transform: translateX(3px);
         }
 
         .custom-navbar .dropdown-item i {
-            color: #38bdf8;
+            color: var(--brand);
         }
 
         /* =========================================
@@ -184,21 +278,21 @@ $base_path = $in_admin_dir ? '../' : '';
             justify-content: center;
             gap: 8px;
 
-            color: #e0f2fe;
-            background: rgba(14, 165, 233, 0.14);
+            color: var(--ink-900);
+            background: linear-gradient(135deg, #f0f9ff 0%, #eef2ff 100%);
 
-            border: 1px solid rgba(125, 211, 252, 0.25);
+            border: 1px solid rgba(14, 165, 233, 0.25);
 
             padding: 9px 14px;
             border-radius: 999px;
 
             font-size: 13px;
-            font-weight: 600;
+            font-weight: 700;
         }
 
         .username-display i {
-            color: #38bdf8;
-            font-size: 15px;
+            color: var(--brand);
+            font-size: 16px;
         }
 
         /* =========================================
@@ -212,13 +306,13 @@ $base_path = $in_admin_dir ? '../' : '';
 
             text-decoration: none !important;
 
-            color: #e2e8f0 !important;
-            background: transparent;
+            color: var(--brand-dark) !important;
+            background: #ffffff;
 
-            border: 1px solid rgba(148, 163, 184, 0.4);
+            border: 1.5px solid rgba(14, 165, 233, 0.4);
 
             padding: 10px 20px;
-            border-radius: 10px;
+            border-radius: 12px;
 
             font-size: 12px;
             font-weight: 800;
@@ -228,10 +322,11 @@ $base_path = $in_admin_dir ? '../' : '';
         }
 
         .nav-btn-secondary:hover {
-            color: #ffffff !important;
-            border-color: #38bdf8;
-            background: rgba(56, 189, 248, 0.12);
+            color: var(--brand-dark) !important;
+            border-color: var(--brand);
+            background: var(--brand-soft);
             transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(14, 165, 233, 0.18);
         }
 
         /* =========================================
@@ -245,30 +340,30 @@ $base_path = $in_admin_dir ? '../' : '';
 
             text-decoration: none !important;
 
-            color: #0f172a !important;
-            background: linear-gradient(135deg, #38bdf8, #818cf8);
+            color: #ffffff !important;
+            background: linear-gradient(135deg, #0ea5e9 0%, #6366f1 100%);
 
             border: 1px solid transparent;
 
-            padding: 10px 20px;
-            border-radius: 10px;
+            padding: 10px 22px;
+            border-radius: 12px;
 
             font-size: 12px;
             font-weight: 800;
             letter-spacing: 0.04em;
 
-            transition: all 0.2s ease;
+            transition: all 0.25s ease;
 
-            box-shadow: 0 5px 15px rgba(14, 165, 233, 0.18);
+            box-shadow: 0 8px 20px rgba(99, 102, 241, 0.32);
         }
 
         .nav-btn:hover {
-            color: #0f172a !important;
-            background: linear-gradient(135deg, #7dd3fc, #a5b4fc);
+            color: #ffffff !important;
+            background: linear-gradient(135deg, #38bdf8 0%, #818cf8 100%);
 
             transform: translateY(-2px);
 
-            box-shadow: 0 8px 20px rgba(14, 165, 233, 0.28);
+            box-shadow: 0 12px 28px rgba(99, 102, 241, 0.42);
         }
 
         /* =========================================
@@ -282,13 +377,13 @@ $base_path = $in_admin_dir ? '../' : '';
 
             text-decoration: none !important;
 
-            color: #fecdd3 !important;
-            background: rgba(244, 63, 94, 0.14);
+            color: #be123c !important;
+            background: #fff1f2;
 
-            border: 1px solid rgba(251, 113, 133, 0.35);
+            border: 1.5px solid #fecdd3;
 
             padding: 10px 18px;
-            border-radius: 10px;
+            border-radius: 12px;
 
             font-size: 12px;
             font-weight: 800;
@@ -299,9 +394,10 @@ $base_path = $in_admin_dir ? '../' : '';
 
         .logout-btn:hover {
             color: #ffffff !important;
-            background: rgba(244, 63, 94, 0.28);
-            border-color: #fb7185;
+            background: linear-gradient(135deg, #f43f5e 0%, #e11d48 100%);
+            border-color: transparent;
             transform: translateY(-2px);
+            box-shadow: 0 10px 22px rgba(244, 63, 94, 0.30);
         }
 
         /* =========================================
@@ -318,7 +414,7 @@ $base_path = $in_admin_dir ? '../' : '';
                 top: 12px;
                 width: calc(100% - 24px);
                 padding: 11px 16px;
-                border-radius: 15px;
+                border-radius: 16px;
             }
 
             .custom-navbar .navbar-collapse {
@@ -344,10 +440,16 @@ $base_path = $in_admin_dir ? '../' : '';
                 width: 100%;
             }
 
+            .custom-navbar .nav-link.active::after {
+                left: 14px;
+                bottom: 6px;
+                transform: none;
+            }
+
             .custom-navbar .dropdown-menu {
                 margin-top: 4px;
                 box-shadow: none;
-                background: rgba(30, 41, 59, 0.95) !important;
+                background: #f8fafc !important;
             }
 
             .username-display,

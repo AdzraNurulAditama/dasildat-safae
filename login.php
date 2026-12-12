@@ -55,6 +55,19 @@ if (isset($_POST['login'])) {
     <link href="https://unpkg.com/aos@2.3.1/dist/aos.css" rel="stylesheet">
 
     <style>
+        :root {
+            --bg: #f6f9fe;
+            --surface: #ffffff;
+            --ink-900: #0f172a;
+            --ink-700: #334155;
+            --ink-500: #64748b;
+            --ink-400: #94a3b8;
+            --line: #e2e8f0;
+            --brand: #0ea5e9;
+            --brand-dark: #0284c7;
+            --accent: #6366f1;
+        }
+
         * {
             box-sizing: border-box;
         }
@@ -63,8 +76,8 @@ if (isset($_POST['login'])) {
             min-height: 100%;
             margin: 0;
             padding: 0;
-            background: #0f172a !important;
-            color: #e2e8f0;
+            background: var(--bg) !important;
+            color: var(--ink-700);
             font-family: 'Plus Jakarta Sans', sans-serif;
         }
 
@@ -73,31 +86,35 @@ if (isset($_POST['login'])) {
             overflow-x: hidden;
             position: relative;
             background:
-                radial-gradient(circle at top left, rgba(56, 189, 248, 0.09), transparent 32%),
-                radial-gradient(circle at bottom right, rgba(14, 165, 233, 0.07), transparent 32%),
-                linear-gradient(180deg, #0f172a 0%, #111c32 55%, #0f172a 100%) !important;
+                radial-gradient(circle at 0% 0%, rgba(14, 165, 233, 0.13), transparent 38%),
+                radial-gradient(circle at 100% 100%, rgba(99, 102, 241, 0.11), transparent 38%),
+                linear-gradient(180deg, #f8fbff 0%, #f1f6fd 100%) !important;
+            background-attachment: fixed !important;
         }
 
+        /* Pola titik halus */
         body::before {
             content: '';
             position: fixed;
-            width: 600px;
-            height: 600px;
-            background: radial-gradient(circle, rgba(56, 189, 248, 0.08), transparent 70%);
-            top: -250px;
-            right: -150px;
+            inset: 0;
+            background-image: radial-gradient(rgba(15, 23, 42, 0.07) 1px, transparent 1px);
+            background-size: 26px 26px;
+            -webkit-mask-image: radial-gradient(ellipse at center, #000 30%, transparent 78%);
+            mask-image: radial-gradient(ellipse at center, #000 30%, transparent 78%);
             pointer-events: none;
             z-index: 0;
         }
 
+        /* Glow dekoratif */
         body::after {
             content: '';
             position: fixed;
-            width: 500px;
-            height: 500px;
-            background: radial-gradient(circle, rgba(14, 165, 233, 0.07), transparent 70%);
-            bottom: -220px;
-            left: -120px;
+            width: 560px;
+            height: 560px;
+            background: radial-gradient(circle, rgba(14, 165, 233, 0.16), transparent 70%);
+            top: -240px;
+            right: -160px;
+            filter: blur(10px);
             pointer-events: none;
             z-index: 0;
         }
@@ -106,7 +123,7 @@ if (isset($_POST['login'])) {
             position: relative;
             z-index: 1;
             min-height: 100vh;
-            color: #e2e8f0;
+            color: var(--ink-700);
         }
 
         .login-wrapper {
@@ -132,9 +149,10 @@ if (isset($_POST['login'])) {
             gap: 10px;
             padding: 9px 16px;
             border-radius: 50px;
-            background: rgba(56, 189, 248, 0.09);
-            border: 1px solid rgba(56, 189, 248, 0.25);
-            color: #7dd3fc;
+            background: #ffffff;
+            border: 1px solid rgba(14, 165, 233, 0.28);
+            box-shadow: 0 4px 14px rgba(14, 165, 233, 0.10);
+            color: var(--brand-dark);
             font-family: 'Space Mono', monospace;
             font-size: 11px;
             font-weight: 700;
@@ -146,8 +164,8 @@ if (isset($_POST['login'])) {
             width: 8px;
             height: 8px;
             border-radius: 50%;
-            background: #38bdf8;
-            box-shadow: 0 0 10px #38bdf8;
+            background: var(--brand);
+            box-shadow: 0 0 0 4px rgba(14, 165, 233, 0.18);
             animation: pulse 1.5s infinite;
         }
 
@@ -159,7 +177,7 @@ if (isset($_POST['login'])) {
 
         .hero-title {
             margin: 26px 0 20px;
-            color: #f8fafc;
+            color: var(--ink-900);
             font-size: clamp(36px, 5vw, 60px);
             font-weight: 800;
             line-height: 1.12;
@@ -167,12 +185,16 @@ if (isset($_POST['login'])) {
         }
 
         .hero-highlight {
-            color: #38bdf8;
+            background: linear-gradient(90deg, #0284c7 0%, #0ea5e9 45%, #6366f1 100%);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            color: transparent;
         }
 
         .hero-description {
             max-width: 570px;
-            color: #94a3b8;
+            color: var(--ink-500);
             font-size: 15px;
             line-height: 1.9;
             margin-bottom: 0;
@@ -190,16 +212,17 @@ if (isset($_POST['login'])) {
             align-items: flex-start;
             gap: 14px;
             padding: 20px;
-            background: rgba(30, 41, 59, 0.65);
-            border: 1px solid rgba(148, 163, 184, 0.14);
+            background: var(--surface);
+            border: 1px solid var(--line);
             border-radius: 18px;
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px rgba(15, 23, 42, 0.05);
             transition: all 0.3s ease;
         }
 
         .feature-card:hover {
             transform: translateY(-4px);
-            border-color: rgba(56, 189, 248, 0.4);
-            background: rgba(30, 41, 59, 0.9);
+            border-color: rgba(14, 165, 233, 0.45);
+            box-shadow: 0 14px 34px rgba(14, 165, 233, 0.16);
         }
 
         .feature-icon {
@@ -210,21 +233,22 @@ if (isset($_POST['login'])) {
             align-items: center;
             justify-content: center;
             border-radius: 13px;
-            background: rgba(56, 189, 248, 0.12);
-            color: #38bdf8;
+            background: linear-gradient(135deg, #e0f2fe 0%, #e0e7ff 100%);
+            border: 1px solid rgba(14, 165, 233, 0.18);
+            color: var(--brand-dark);
             font-size: 21px;
         }
 
         .feature-card h4 {
             margin: 2px 0 7px;
-            color: #f1f5f9;
+            color: var(--ink-900);
             font-size: 13px;
             font-weight: 800;
         }
 
         .feature-card p {
             margin: 0;
-            color: #94a3b8;
+            color: var(--ink-500);
             font-size: 11px;
             line-height: 1.7;
         }
@@ -236,22 +260,35 @@ if (isset($_POST['login'])) {
             min-height: 550px;
             padding: 40px;
             overflow: hidden;
-            background: rgba(30, 41, 59, 0.82);
-            border: 1px solid rgba(148, 163, 184, 0.18);
+            background: rgba(255, 255, 255, 0.92);
+            border: 1px solid rgba(226, 232, 240, 0.9);
             border-radius: 28px;
-            box-shadow: 0 25px 70px rgba(0, 0, 0, 0.25);
-            backdrop-filter: blur(24px);
+            box-shadow:
+                0 1px 2px rgba(15, 23, 42, 0.04),
+                0 24px 60px rgba(30, 64, 175, 0.12);
+            backdrop-filter: blur(20px);
+        }
+
+        /* Garis aksen gradient di atas kartu */
+        .login-card::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: linear-gradient(90deg, #0ea5e9, #6366f1);
         }
 
         .login-card::before {
             content: '';
             position: absolute;
-            width: 180px;
-            height: 180px;
-            top: -100px;
-            right: -80px;
+            width: 200px;
+            height: 200px;
+            top: -110px;
+            right: -90px;
             border-radius: 50%;
-            background: rgba(56, 189, 248, 0.08);
+            background: rgba(14, 165, 233, 0.10);
             pointer-events: none;
         }
 
@@ -261,14 +298,15 @@ if (isset($_POST['login'])) {
         }
 
         .login-heading h2 {
-            color: #f8fafc;
+            color: var(--ink-900);
             font-size: 28px;
             font-weight: 800;
+            letter-spacing: -0.5px;
             margin-bottom: 10px;
         }
 
         .login-heading p {
-            color: #94a3b8;
+            color: var(--ink-500);
             font-size: 12px;
             line-height: 1.7;
             margin: 0;
@@ -280,10 +318,11 @@ if (isset($_POST['login'])) {
             gap: 10px;
             padding: 14px 16px;
             margin-bottom: 22px;
-            border: 1px solid rgba(248, 113, 113, 0.3);
+            border: 1px solid #fecaca;
+            border-left: 4px solid #ef4444;
             border-radius: 12px;
-            background: rgba(127, 29, 29, 0.2);
-            color: #fca5a5;
+            background: #fef2f2;
+            color: #b91c1c;
             font-size: 12px;
             font-weight: 600;
         }
@@ -295,7 +334,7 @@ if (isset($_POST['login'])) {
         .form-label-custom {
             display: block;
             margin-bottom: 9px;
-            color: #cbd5e1;
+            color: var(--ink-700);
             font-size: 11px;
             font-weight: 800;
             letter-spacing: 1px;
@@ -306,25 +345,30 @@ if (isset($_POST['login'])) {
         .form-control-custom {
             width: 100%;
             padding: 14px 16px;
-            border: 1px solid #475569;
+            border: 1.5px solid var(--line);
             border-radius: 12px;
             outline: none;
-            background: rgba(15, 23, 42, 0.7);
-            color: #f8fafc;
+            background: #f8fafc;
+            color: var(--ink-900);
             font-family: 'Plus Jakarta Sans', sans-serif;
             font-size: 13px;
-            transition: all 0.3s ease;
+            transition: all 0.25s ease;
         }
 
         .form-control-custom::placeholder {
-            color: #64748b;
+            color: var(--ink-400);
+        }
+
+        .form-control-custom:hover {
+            border-color: #cbd5e1;
+            background: #ffffff;
         }
 
         .form-control-custom:focus {
-            border-color: #38bdf8;
-            background: rgba(15, 23, 42, 0.95);
-            box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.1);
-            color: #f8fafc;
+            border-color: var(--brand);
+            background: #ffffff;
+            box-shadow: 0 0 0 4px rgba(14, 165, 233, 0.14);
+            color: var(--ink-900);
         }
 
         .password-wrapper {
@@ -342,7 +386,7 @@ if (isset($_POST['login'])) {
             transform: translateY(-50%);
             border: none;
             background: transparent;
-            color: #7dd3fc;
+            color: var(--brand-dark);
             font-family: 'Space Mono', monospace;
             font-size: 11px;
             font-weight: 700;
@@ -351,7 +395,7 @@ if (isset($_POST['login'])) {
         }
 
         .password-toggle-btn:hover {
-            color: #bae6fd;
+            color: var(--accent);
         }
 
         .login-button {
@@ -362,20 +406,21 @@ if (isset($_POST['login'])) {
             overflow: hidden;
             border: none;
             border-radius: 12px;
-            background: #38bdf8;
-            color: #0f172a;
+            background: linear-gradient(135deg, #0ea5e9 0%, #2563eb 100%);
+            color: #ffffff;
             font-size: 12px;
             font-weight: 800;
             letter-spacing: 1.5px;
             text-transform: uppercase;
             cursor: pointer;
+            box-shadow: 0 10px 24px rgba(14, 165, 233, 0.30);
             transition: all 0.3s ease;
         }
 
         .login-button:hover {
-            background: #7dd3fc;
+            background: linear-gradient(135deg, #38bdf8 0%, #3b82f6 100%);
             transform: translateY(-2px);
-            box-shadow: 0 10px 25px rgba(56, 189, 248, 0.18);
+            box-shadow: 0 14px 32px rgba(37, 99, 235, 0.35);
         }
 
         .login-button:active {
@@ -385,22 +430,22 @@ if (isset($_POST['login'])) {
         .register-link {
             margin-top: auto;
             padding-top: 25px;
-            border-top: 1px solid rgba(148, 163, 184, 0.15);
-            color: #94a3b8;
+            border-top: 1px solid var(--line);
+            color: var(--ink-500);
             font-size: 12px;
             text-align: center;
         }
 
         .register-link a {
             margin-left: 5px;
-            color: #38bdf8;
+            color: var(--brand-dark);
             font-weight: 800;
             text-decoration: none;
             transition: color 0.3s ease;
         }
 
         .register-link a:hover {
-            color: #bae6fd;
+            color: var(--accent);
         }
 
         @media (max-width: 991px) {
@@ -445,7 +490,7 @@ if (isset($_POST['login'])) {
 
             .login-card {
                 min-height: 500px;
-                padding: 26px 22px;
+                padding: 28px 22px;
                 border-radius: 22px;
             }
 
@@ -605,7 +650,7 @@ if (isset($_POST['login'])) {
             const label = input.closest('.form-group').querySelector('label');
 
             if (label) {
-                label.style.color = '#38bdf8';
+                label.style.color = '#0284c7';
             }
         });
 
@@ -613,7 +658,7 @@ if (isset($_POST['login'])) {
             const label = input.closest('.form-group').querySelector('label');
 
             if (label) {
-                label.style.color = '#cbd5e1';
+                label.style.color = '#334155';
             }
         });
     });

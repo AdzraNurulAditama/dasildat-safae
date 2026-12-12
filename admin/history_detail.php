@@ -1,352 +1,424 @@
 <?php
 session_start();
 
-if(!isset($_SESSION['user_id']) || $_SESSION['role'] != 'admin'){
+if (
+    !isset($_SESSION['user_id']) ||
+    !isset($_SESSION['role']) ||
+    $_SESSION['role'] !== 'admin'
+) {
     header("Location: ../index.php");
     exit;
 }
 
-include __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/../config/database.php';
 
 if (!isset($conn)) {
     die('Database connection not established.');
 }
 
-// Security: Cast to int to prevent basic SQL Injection
-$id = (int)$_GET['id'];
+/* =========================================
+   1. AMBIL DATA RIWAYAT
+========================================= */
 
-$query = mysqli_query(
+$id = (int) ($_GET['id'] ?? 0);
+
+$stmt = mysqli_prepare(
     $conn,
-    "SELECT h.*, u.username 
-     FROM history h
+    "SELECT h.*, u.username
+     FROM education_history h
      LEFT JOIN users u ON h.user_id = u.id
-     WHERE h.id = $id"
+     WHERE h.id = ?"
 );
 
-$data = mysqli_fetch_assoc($query);
+mysqli_stmt_bind_param($stmt, 'i', $id);
+mysqli_stmt_execute($stmt);
 
-// Jika data tidak ditemukan, kembalikan ke halaman sebelumnya
+$data = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
+
+mysqli_stmt_close($stmt);
+
 if (!$data) {
     header("Location: history_admin.php");
     exit;
 }
 
-include '../components/header_admin.php';
+/* =========================================
+   2. DECODE FITUR
+========================================= */
+
+$features = json_decode($data['features_json'] ?? '{}', true);
+
+if (!is_array($features)) {
+    $features = [];
+}
+
+/* =========================================
+   3. HASIL PREDIKSI
+========================================= */
+
+$prediction = strtoupper((string) ($data['prediction_result'] ?? ''));
+
+$classInfo = [
+    'H' => [
+        'name' => 'High',
+        'translation' => 'Tinggi',
+        'description' => 'Hasil klasifikasi menunjukkan bahwa siswa termasuk dalam kategori hasil belajar tinggi berdasarkan pola data yang diproses oleh model.',
+        'class' => 'high',
+        'icon' => 'bi-graph-up-arrow'
+    ],
+    'M' => [
+        'name' => 'Middle',
+        'translation' => 'Menengah',
+        'description' => 'Hasil klasifikasi menunjukkan bahwa siswa termasuk dalam kategori hasil belajar menengah berdasarkan pola data yang diproses oleh model.',
+        'class' => 'middle',
+        'icon' => 'bi-activity'
+    ],
+    'L' => [
+        'name' => 'Low',
+        'translation' => 'Rendah',
+        'description' => 'Hasil klasifikasi menunjukkan bahwa siswa termasuk dalam kategori hasil belajar rendah berdasarkan pola data yang diproses oleh model.',
+        'class' => 'low',
+        'icon' => 'bi-graph-down-arrow'
+    ]
+];
+
+$result = $classInfo[$prediction] ?? [
+    'name' => $prediction ?: 'Unknown',
+    'translation' => 'Tidak diketahui',
+    'description' => 'Informasi kategori hasil prediksi tidak tersedia.',
+    'class' => 'unknown',
+    'icon' => 'bi-question-circle'
+];
+
+/* =========================================
+   4. ALGORITMA
+========================================= */
+
+$modelNames = [
+    'DT' => 'Decision Tree',
+    'KNN' => 'K-Nearest Neighbors',
+    'SVM' => 'Support Vector Machine'
+];
+
+$algorithm = $data['algorithm'] ?? '-';
+$modelName = $modelNames[$algorithm] ?? $algorithm;
+
+/* =========================================
+   5. CONFIDENCE
+========================================= */
+
+$confidence = $data['confidence'] ?? null;
+
+if (is_numeric($confidence)) {
+    $confidence = (float) $confidence;
+
+    if ($confidence >= 0 && $confidence <= 1) {
+        $confidence *= 100;
+    }
+
+    $confidence = number_format($confidence, 2) . '%';
+} else {
+    $confidence = 'Tidak tersedia';
+}
+
+/* =========================================
+   6. KELOMPOK FITUR
+========================================= */
+
+$studentFields = [
+    'gender' => 'Jenis Kelamin',
+    'NationalITy' => 'Kewarganegaraan',
+    'PlaceofBirth' => 'Tempat Lahir',
+    'StageID' => 'Jenjang Pendidikan',
+    'GradeID' => 'Tingkat Kelas',
+    'SectionID' => 'Bagian Kelas'
+];
+
+$academicFields = [
+    'Topic' => 'Mata Pelajaran',
+    'Semester' => 'Semester',
+    'Relation' => 'Hubungan dengan Orang Tua',
+    'ParentAnsweringSurvey' => 'Orang Tua Mengisi Survei',
+    'ParentschoolSatisfaction' => 'Kepuasan Orang Tua terhadap Sekolah',
+    'StudentAbsenceDays' => 'Jumlah Hari Ketidakhadiran'
+];
+
+$activityFields = [
+    'raisedhands' => 'Raised Hands',
+    'VisITedResources' => 'Visited Resources',
+    'AnnouncementsView' => 'Announcements View',
+    'Discussion' => 'Discussion'
+];
+
+/* =========================================
+   7. TERJEMAHAN NILAI
+========================================= */
+
+function displayFeatureValue($key, $value)
+{
+    $value = (string) $value;
+
+    $translations = [
+        'gender' => [
+            'M' => 'Laki-laki',
+            'F' => 'Perempuan'
+        ],
+        'Semester' => [
+            'F' => 'First Semester',
+            'S' => 'Second Semester'
+        ],
+        'Relation' => [
+            'Father' => 'Ayah',
+            'Mum' => 'Ibu'
+        ],
+        'ParentAnsweringSurvey' => [
+            'Yes' => 'Ya',
+            'No' => 'Tidak'
+        ],
+        'ParentschoolSatisfaction' => [
+            'Good' => 'Baik',
+            'Bad' => 'Buruk'
+        ],
+        'StudentAbsenceDays' => [
+            'Under-7' => 'Kurang dari 7 hari',
+            'Above-7' => 'Lebih dari 7 hari'
+        ],
+        'StageID' => [
+            'lowerlevel' => 'Lower Level',
+            'MiddleSchool' => 'Middle School',
+            'HighSchool' => 'High School'
+        ]
+    ];
+
+    return $translations[$key][$value] ?? $value;
+}
+
+/* =========================================
+   8. WAKTU PREDIKSI
+========================================= */
+
+$timestamp = !empty($data['created_at'])
+    ? strtotime($data['created_at'])
+    : false;
+
+function e($value)
+{
+    return htmlspecialchars((string) ($value ?? '-'), ENT_QUOTES, 'UTF-8');
+}
+
+include __DIR__ . '/../components/header_admin.php';
 ?>
 
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
 
 <style>
-/* 1. Global Background (Menyesuaikan dengan Dashboard) */
-body {
-    background-color: #f4f7fb;
-    background-image: 
-        radial-gradient(at 0% 0%, rgba(14, 165, 233, 0.05) 0px, transparent 50%),
-        radial-gradient(at 100% 0%, rgba(139, 92, 246, 0.05) 0px, transparent 50%);
-    background-attachment: fixed;
-    color: #1e293b;
+body { background: #f4f7fb; color: #1e293b; }
+.admin-page-wrapper { min-height: calc(100vh - 80px); padding: 110px 0 75px; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; }
+.detail-container { max-width: 1100px; }
+
+.detail-heading .eyebrow { display: inline-block; color: #0284c7; font-size: 12px; font-weight: 700; margin-bottom: 4px; }
+.detail-heading h1 { color: #0c4a6e; font-size: clamp(26px,4vw,36px); font-weight: 800; letter-spacing: -.02em; margin-bottom: 4px; }
+.detail-heading p { color: #64748b; font-size: 14px; margin: 0; }
+.btn-back-custom { flex: 0 0 44px; height: 44px; display: flex; align-items: center; justify-content: center; border-radius: 12px; background: #fff; color: #0c4a6e; text-decoration: none; }
+.btn-back-custom:hover { background: #0c4a6e; color: #fff; }
+
+/* Kartu hasil: bagian utama halaman */
+.result-card { --accent: #64748b; position: relative; padding: 34px; margin-bottom: 18px; border-radius: 24px; background: #0c4a6e; color: #fff; box-shadow: 0 20px 40px -22px rgba(15,23,42,.6); }
+.result-card.high { --accent: #7dd3fc; }
+.result-card.middle { --accent: #ffc45c; }
+.result-card.low { --accent: #ff9a91; }
+.result-top { display: flex; align-items: center; gap: 18px; padding-right: 130px; }
+.result-icon { flex: 0 0 64px; height: 64px; display: flex; align-items: center; justify-content: center; border-radius: 18px; background: var(--accent); color: #0c4a6e; font-size: 28px; }
+.result-label { color: #bae6fd; font-size: 12px; font-weight: 700; }
+.result-card h2 { color: var(--accent); font-size: clamp(34px,6vw,52px); font-weight: 800; line-height: 1.1; margin: 2px 0 4px; overflow-wrap: anywhere; }
+.result-translation { color: #e0f2fe; font-size: 14px; }
+.result-description { margin-top: 24px; padding-top: 18px; border-top: 1px solid rgba(255,255,255,.18); color: #e0f2fe; font-size: 14px; line-height: 1.8; max-width: 75ch; }
+
+/* Tangga tingkat hasil belajar */
+.result-card::after {
+    --b1: var(--accent); --b2: rgba(255,255,255,.18); --b3: rgba(255,255,255,.18);
+    content: ""; position: absolute; top: 34px; right: 34px; width: 96px; height: 72px;
+    background:
+        linear-gradient(var(--b1), var(--b1)) left bottom / 24px 28px no-repeat,
+        linear-gradient(var(--b2), var(--b2)) center bottom / 24px 50px no-repeat,
+        linear-gradient(var(--b3), var(--b3)) right bottom / 24px 72px no-repeat;
+}
+.result-card.middle::after { --b2: var(--accent); }
+.result-card.high::after { --b2: var(--accent); --b3: var(--accent); }
+.result-card.unknown::after { display: none; }
+
+.summary-grid { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 1px; margin-bottom: 18px; background: #e2e8f0; border-radius: 18px; overflow: hidden; }
+.summary-item { padding: 20px; background: #fff; }
+.summary-item span { display: block; color: #64748b; font-size: 12px; margin-bottom: 8px; }
+.summary-item strong { color: #1e293b; font-size: 15px; font-weight: 800; overflow-wrap: anywhere; }
+
+.data-card { padding: 26px; margin-bottom: 18px; background: #fff; border-radius: 20px; }
+.data-heading { display: flex; align-items: center; gap: 14px; margin-bottom: 12px; }
+.data-icon { flex: 0 0 44px; height: 44px; display: flex; align-items: center; justify-content: center; border-radius: 12px; background: #e0f2fe; color: #0c4a6e; font-size: 20px; }
+.data-heading h3 { color: #0c4a6e; font-size: 17px; font-weight: 800; margin: 0; }
+.data-heading p { color: #64748b; font-size: 12px; margin: 3px 0 0; }
+
+.feature-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); column-gap: 32px; }
+.feature-item { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 14px 0; border-bottom: 1px solid #eef2f7; }
+.feature-item span { color: #64748b; font-size: 13px; }
+.feature-item strong { color: #1e293b; font-size: 14px; font-weight: 700; text-align: right; overflow-wrap: anywhere; }
+.empty-feature { padding: 14px 0; color: #64748b; font-size: 13px; }
+
+.detail-actions { display: flex; justify-content: space-between; gap: 12px; margin-top: 26px; }
+.btn-action { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 13px 20px; border-radius: 12px; font-size: 13px; font-weight: 800; text-decoration: none; }
+.btn-back { background: #fff; color: #0c4a6e; border: 1px solid #cbd5e1; }
+.btn-back:hover { background: #e0f2fe; color: #0c4a6e; }
+.btn-new { background: #0284c7; color: #fff; }
+.btn-new:hover { background: #0c4a6e; color: #fff; }
+.admin-page-wrapper a:focus-visible { outline: 3px solid #f2b84b; outline-offset: 2px; }
+
+@media(max-width:750px) {
+    .summary-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+    .feature-grid { grid-template-columns: 1fr; }
+}
+@media(max-width:600px) {
+    .admin-page-wrapper { padding-top: 95px; }
+    .data-card, .result-card { padding: 22px 18px; }
+    .result-top { padding-right: 0; }
+    .result-card::after { display: none; }
+    .detail-actions { flex-direction: column; }
 }
 
-.admin-page-wrapper {
-    min-height: calc(100vh - 80px);
-    padding-top: 100px;
-    padding-bottom: 80px;
-}
-
-/* 2. Animasi Masuk */
-@keyframes fadeUp {
-    from { opacity: 0; transform: translateY(20px); }
-    to { opacity: 1; transform: translateY(0); }
-}
-.animate-fade-up { animation: fadeUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
-
-/* 3. Tombol Back & Header */
-.btn-back-custom {
-    background: #ffffff;
-    color: #0f172a;
-    border: 1px solid rgba(0,0,0,0.05);
-    width: 44px; height: 44px;
-    border-radius: 50%;
-    display: flex; justify-content: center; align-items: center;
-    box-shadow: 0 4px 10px rgba(0,0,0,0.02);
-    transition: all 0.3s ease;
-    text-decoration: none;
-}
-.btn-back-custom:hover {
-    background: #0ea5e9;
-    color: #ffffff;
-    transform: translateX(-3px);
-    box-shadow: 0 8px 15px rgba(14, 165, 233, 0.2);
-}
-
-.page-title {
-    font-size: 28px;
-    font-weight: 800;
-    letter-spacing: -0.5px;
-    color: #0f172a;
-}
-
-/* 4. Detail Cards */
-.detail-card {
-    background: #ffffff;
-    border-radius: 24px;
-    border: 1px solid rgba(255,255,255,0.8);
-    box-shadow: 0 10px 40px -10px rgba(0,0,0,0.03);
-    height: 100%;
-    overflow: hidden;
-}
-
-.detail-header {
-    background: rgba(248, 250, 252, 0.5);
-    padding: 20px 24px;
-    border-bottom: 1px solid rgba(0,0,0,0.03);
-    font-weight: 700;
-    color: #0f172a;
-    display: flex;
-    align-items: center;
-    gap: 12px;
-}
-
-.detail-header-icon {
-    width: 32px; height: 32px;
-    background: rgba(14, 165, 233, 0.1);
-    color: #0ea5e9;
-    border-radius: 8px;
-    display: flex; justify-content: center; align-items: center;
-    font-size: 1.1rem;
-}
-
-/* 5. Custom List Group */
-.custom-list-item {
-    padding: 16px 24px;
-    border-bottom: 1px dashed rgba(0,0,0,0.06);
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    transition: background-color 0.2s ease;
-}
-.custom-list-item:last-child {
-    border-bottom: none;
-}
-.custom-list-item:hover {
-    background-color: rgba(14, 165, 233, 0.01);
-}
-.list-label {
-    color: #64748b;
-    font-size: 0.9rem;
-    font-weight: 500;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
-.list-value {
-    color: #0f172a;
-    font-weight: 600;
-    text-align: right;
-}
+/* Aktivitas belajar ditampilkan sebagai grafik (skala 0-100) */
+.feature-item.is-score { flex-wrap: wrap; row-gap: 8px; border-bottom: 0; }
+.is-score strong { font-size: 22px; font-weight: 800; color: #0c4a6e; }
+.score-bar { flex: 0 0 100%; height: 10px; border-radius: 99px; background: #eef2f7; overflow: hidden; }
+.score-bar i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #0369a1, #38bdf8); transform-origin: left; animation: grow .9s cubic-bezier(.16,1,.3,1) both; }
+@keyframes grow { from { transform: scaleX(0); } }
+@media (prefers-reduced-motion: reduce) { .score-bar i { animation: none; } }
+.result-card { background: linear-gradient(120deg, #0c4a6e, #0369a1); }
 </style>
 
 <div class="admin-page-wrapper">
-<div class="container">
+<div class="container detail-container">
 
-    <div class="d-flex align-items-center mb-4 animate-fade-up">
-        <a href="history_admin.php" class="btn-back-custom me-3">
+    <div class="d-flex align-items-center gap-3 mb-4">
+        <a href="history_admin.php" class="btn-back-custom" aria-label="Kembali ke Riwayat">
             <i class="bi bi-arrow-left fs-5"></i>
         </a>
-        <div>
-            <div class="d-inline-flex align-items-center gap-2 px-3 py-1 rounded-pill mb-1" style="background: rgba(14,165,233,0.1); color: #0ea5e9; font-size: 0.75rem; font-weight: 700; letter-spacing: 1px;">
-                <i class="bi bi-hash"></i> RECORD <?= htmlspecialchars($data['id']) ?>
-            </div>
-            <h2 class="page-title mb-0">Prediction Detail</h2>
+        <div class="detail-heading mb-0">
+            <span class="eyebrow"><i class="bi bi-hash"></i> RECORD <?= e($data['id']) ?></span>
+            <h1>Prediction Detail</h1>
+            <p>Informasi lengkap hasil prediksi dan data siswa.</p>
         </div>
     </div>
 
-    <?php
-    // Logika Warna Dinamis berdasarkan Prediksi
-    $res = $data['prediction_result'];
-    $themeColor = "#10b981"; // Hijau
-    $themeBg = "rgba(16, 185, 129, 0.1)";
-    $iconClass = "bi-shield-check";
+    <!-- HASIL PREDIKSI -->
+    <section class="result-card <?= e($result['class']) ?>">
+        <div class="result-top">
+            <div class="result-icon"><i class="bi <?= e($result['icon']) ?>"></i></div>
+            <div>
+                <span class="result-label">PREDICTION RESULT</span>
+                <h2><?= e($result['name']) ?></h2>
+                <span class="result-translation">
+                    Kategori Hasil Belajar:
+                    <?= e($result['translation']) ?>
+                    (<?= e($prediction) ?>)
+                </span>
+            </div>
+        </div>
+        <div class="result-description"><?= e($result['description']) ?></div>
+    </section>
 
-    if($res == 'High Risk') {
-        $themeColor = "#ef4444"; // Merah
-        $themeBg = "rgba(239, 68, 68, 0.1)";
-        $iconClass = "bi-exclamation-triangle-fill";
-    } elseif($res == 'Moderate Risk') {
-        $themeColor = "#f59e0b"; // Oranye
-        $themeBg = "rgba(245, 158, 11, 0.1)";
-        $iconClass = "bi-shield-exclamation";
-    }
+    <!-- RINGKASAN -->
+    <section class="summary-grid">
+        <div class="summary-item">
+            <span><i class="bi bi-person me-1"></i> Nama User</span>
+            <strong><?= e($data['username'] ?? 'Unknown') ?></strong>
+        </div>
+        <div class="summary-item">
+            <span><i class="bi bi-bullseye me-1"></i> Confidence</span>
+            <strong><?= e($confidence) ?></strong>
+        </div>
+        <div class="summary-item">
+            <span><i class="bi bi-cpu me-1"></i> Algoritma</span>
+            <strong><?= e($modelName) ?></strong>
+        </div>
+        <div class="summary-item">
+            <span><i class="bi bi-calendar3 me-1"></i> Waktu Prediksi</span>
+            <strong><?= $timestamp ? e(date('d M Y, H:i', $timestamp)) : '-' ?></strong>
+        </div>
+    </section>
+
+    <!-- INFORMASI SISWA -->
+    <?php
+    $sections = [
+        [
+            'title' => 'Informasi Siswa',
+            'subtitle' => 'Data identitas dan jenjang pendidikan siswa',
+            'icon' => 'bi-person-vcard',
+            'fields' => $studentFields
+        ],
+        [
+            'title' => 'Informasi Akademik',
+            'subtitle' => 'Data mata pelajaran dan informasi akademik',
+            'icon' => 'bi-journal-bookmark',
+            'fields' => $academicFields
+        ],
+        [
+            'title' => 'Aktivitas Pembelajaran',
+            'subtitle' => 'Aktivitas siswa selama proses pembelajaran',
+            'icon' => 'bi-graph-up-arrow',
+            'fields' => $activityFields
+        ]
+    ];
     ?>
 
-    <div class="card shadow-sm border-0 rounded-4 mb-4 animate-fade-up" style="background: <?= $themeBg ?>; border-left: 6px solid <?= $themeColor ?> !important; animation-delay: 0.1s;">
-        <div class="card-body p-4">
-            <div class="row align-items-center">
-                <div class="col-md-4 mb-3 mb-md-0 border-end" style="border-color: rgba(0,0,0,0.05) !important;">
-                    <span class="text-muted text-uppercase fw-bold" style="font-size: 0.75rem; letter-spacing: 1px;">Prediction Result</span>
-                    <div class="d-flex align-items-center gap-2 mt-1">
-                        <i class="bi <?= $iconClass ?> fs-4" style="color: <?= $themeColor ?>;"></i>
-                        <h3 class="fw-bold mb-0" style="color: <?= $themeColor ?>;"><?= htmlspecialchars($res) ?></h3>
-                    </div>
-                </div>
-                <div class="col-md-4 mb-3 mb-md-0 border-end" style="border-color: rgba(0,0,0,0.05) !important;">
-                    <span class="text-muted text-uppercase fw-bold" style="font-size: 0.75rem; letter-spacing: 1px;">Confidence Score</span>
-                    <h3 class="fw-bold text-dark mb-0 mt-1"><?= htmlspecialchars($data['confidence']) ?><span style="font-size: 1.2rem; color: #64748b;">%</span></h3>
-                </div>
-                <div class="col-md-4">
-                    <span class="text-muted text-uppercase fw-bold" style="font-size: 0.75rem; letter-spacing: 1px;">Engine Algorithm</span>
-                    <h4 class="fw-bold text-dark mb-0 mt-1"><i class="bi bi-cpu text-secondary me-2"></i><?= htmlspecialchars($data['algorithm']) ?></h4>
+    <?php foreach ($sections as $section): ?>
+        <section class="data-card">
+            <div class="data-heading">
+                <div class="data-icon"><i class="bi <?= e($section['icon']) ?>"></i></div>
+                <div>
+                    <h3><?= e($section['title']) ?></h3>
+                    <p><?= e($section['subtitle']) ?></p>
                 </div>
             </div>
-        </div>
-    </div>
+            <div class="feature-grid">
+                <?php
+                $hasFeature = false;
 
-    <div class="row g-4 animate-fade-up" style="animation-delay: 0.2s;">
-        
-        <div class="col-md-6">
-            <div class="detail-card">
-                <div class="detail-header">
-                    <div class="detail-header-icon"><i class="bi bi-person-badge"></i></div>
-                    User Information
-                </div>
-                <div class="card-body p-0">
-                    <div class="custom-list-item">
-                        <span class="list-label"><i class="bi bi-person text-secondary"></i> Name</span>
-                        <span class="list-value"><?= htmlspecialchars($data['username'] ?? 'Unknown') ?></span>
+                foreach ($section['fields'] as $key => $label):
+
+                    if (!array_key_exists($key, $features)) {
+                        continue;
+                    }
+
+                    $hasFeature = true;
+                ?>
+                    <?php $isScore = isset($activityFields[$key]) && is_numeric($features[$key]); ?>
+                    <div class="feature-item<?= $isScore ? ' is-score' : '' ?>">
+                        <span><?= e($label) ?></span>
+                        <strong><?= e(displayFeatureValue($key, $features[$key])) ?></strong>
+                        <?php if ($isScore): ?>
+                            <div class="score-bar" aria-hidden="true"><i style="width: <?= max(0, min(100, (float) $features[$key])) ?>%"></i></div>
+                        <?php endif; ?>
                     </div>
-                    <div class="custom-list-item">
-                        <span class="list-label"><i class="bi bi-calendar3 text-secondary"></i> Assessment Date</span>
-                        <span class="list-value"><?= date("d M Y, H:i", strtotime($data['created_at'])) ?></span>
-                    </div>
-                    <div class="custom-list-item">
-                        <span class="list-label"><i class="bi bi-person-vcard text-secondary"></i> Age / Gender</span>
-                        <span class="list-value"><?= htmlspecialchars($data['age']) ?> yrs <span class="text-muted mx-1">|</span> <?= htmlspecialchars($data['gender']) ?></span>
-                    </div>
-                </div>
+                <?php endforeach; ?>
+
+                <?php if (!$hasFeature): ?>
+                    <div class="empty-feature">Data pada bagian ini tidak tersedia.</div>
+                <?php endif; ?>
             </div>
-        </div>
+        </section>
+    <?php endforeach; ?>
 
-        <div class="col-md-6">
-            <div class="detail-card">
-                <div class="detail-header">
-                    <div class="detail-header-icon" style="background: rgba(139, 92, 246, 0.1); color: #8b5cf6;"><i class="bi bi-controller"></i></div>
-                    Gaming Profile
-                </div>
-                <div class="card-body p-0">
-                    <div class="custom-list-item">
-                        <span class="list-label">Primary Game</span>
-                        <span class="list-value"><?= htmlspecialchars($data['primary_game']) ?></span>
-                    </div>
-                    <div class="custom-list-item">
-                        <span class="list-label">Genre / Platform</span>
-                        <span class="list-value"><?= htmlspecialchars($data['game_genre']) ?> <span class="text-muted mx-1">|</span> <?= htmlspecialchars($data['gaming_platform']) ?></span>
-                    </div>
-                    <div class="custom-list-item">
-                        <span class="list-label">Daily Hours / Years Active</span>
-                        <span class="list-value"><?= htmlspecialchars($data['daily_gaming_hours']) ?> hrs <span class="text-muted mx-1">|</span> <?= htmlspecialchars($data['years_gaming']) ?> yrs</span>
-                    </div>
-                    <div class="custom-list-item">
-                        <span class="list-label">Monthly Spending</span>
-                        <span class="list-value text-danger fw-bold">$<?= htmlspecialchars($data['monthly_game_spending_usd']) ?></span>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <div class="col-md-6">
-            <div class="detail-card">
-                <div class="detail-header">
-                    <div class="detail-header-icon" style="background: rgba(245, 158, 11, 0.1); color: #f59e0b;"><i class="bi bi-briefcase"></i></div>
-                    Academic & Work
-                </div>
-                <div class="card-body p-0">
-                    <div class="custom-list-item">
-                        <span class="list-label">Performance</span>
-                        <span class="list-value"><?= htmlspecialchars($data['academic_work_performance']) ?></span>
-                    </div>
-                    <div class="custom-list-item">
-                        <span class="list-label">GPA</span>
-                        <span class="list-value"><?= htmlspecialchars($data['grades_gpa']) ?></span>
-                    </div>
-                    <div class="custom-list-item">
-                        <span class="list-label">Productivity Score</span>
-                        <span class="list-value"><?= htmlspecialchars($data['work_productivity_score']) ?> <span class="text-muted fw-normal">/10</span></span>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <div class="col-md-6">
-            <div class="detail-card">
-                <div class="detail-header">
-                    <div class="detail-header-icon" style="background: rgba(236, 72, 153, 0.1); color: #ec4899;"><i class="bi bi-moon-stars"></i></div>
-                    Mental Health & Sleep
-                </div>
-                <div class="card-body p-0">
-                    <div class="custom-list-item">
-                        <span class="list-label">Mood State / Swings</span>
-                        <span class="list-value"><?= htmlspecialchars($data['mood_state']) ?> <span class="text-muted fw-normal">(<?= htmlspecialchars($data['mood_swing_frequency']) ?>)</span></span>
-                    </div>
-                    <div class="custom-list-item">
-                        <span class="list-label">Withdrawal Symptoms</span>
-                        <span class="list-value"><?= htmlspecialchars($data['withdrawal_symptoms']) ?></span>
-                    </div>
-                    <div class="custom-list-item">
-                        <span class="list-label">Sleep Quality / Hours</span>
-                        <span class="list-value"><?= htmlspecialchars($data['sleep_quality']) ?> <span class="text-muted fw-normal">(<?= htmlspecialchars($data['sleep_hours']) ?> hrs)</span></span>
-                    </div>
-                    <div class="custom-list-item">
-                        <span class="list-label">Sleep Disruption</span>
-                        <span class="list-value"><?= htmlspecialchars($data['sleep_disruption_frequency']) ?></span>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <div class="col-12">
-            <div class="detail-card">
-                <div class="detail-header">
-                    <div class="detail-header-icon" style="background: rgba(16, 185, 129, 0.1); color: #10b981;"><i class="bi bi-activity"></i></div>
-                    Physical & Social Impact
-                </div>
-                <div class="card-body p-0">
-                    <div class="row g-0">
-                        <div class="col-md-6 border-end-md" style="border-color: rgba(0,0,0,0.05) !important;">
-                            <div class="custom-list-item">
-                                <span class="list-label">Continued Despite Problems</span>
-                                <span class="list-value"><?= htmlspecialchars($data['continued_despite_problems']) ?></span>
-                            </div>
-                            <div class="custom-list-item">
-                                <span class="list-label">Loss of Other Interests</span>
-                                <span class="list-value"><?= htmlspecialchars($data['loss_of_other_interests']) ?></span>
-                            </div>
-                            <div class="custom-list-item border-bottom-0">
-                                <span class="list-label">Social Isolation Score</span>
-                                <span class="list-value"><?= htmlspecialchars($data['social_isolation_score']) ?> <span class="text-muted fw-normal">/10</span></span>
-                            </div>
-                        </div>
-                        <div class="col-md-6">
-                            <div class="custom-list-item">
-                                <span class="list-label">Eye Strain</span>
-                                <span class="list-value"><?= htmlspecialchars($data['eye_strain']) ?></span>
-                            </div>
-                            <div class="custom-list-item">
-                                <span class="list-label">Back/Neck Pain</span>
-                                <span class="list-value"><?= htmlspecialchars($data['back_neck_pain']) ?></span>
-                            </div>
-                            <div class="custom-list-item border-bottom-0">
-                                <span class="list-label">Weight Change / Exercise</span>
-                                <span class="list-value"><?= htmlspecialchars($data['weight_change_kg']) ?> kg <span class="text-muted mx-1">|</span> <?= htmlspecialchars($data['exercise_hours_weekly']) ?> hrs</span>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
+    <!-- AKSI -->
+    <div class="detail-actions">
+        <a href="history_admin.php" class="btn-action btn-back">
+            <i class="bi bi-arrow-left"></i> Kembali ke Riwayat
+        </a>
+        <a href="dashboard.php" class="btn-action btn-new">
+            <i class="bi bi-speedometer2"></i> Kembali ke Dashboard
+        </a>
     </div>
 
 </div>
 </div>
 
-<?php include '../components/footer_admin.php'; ?>
+<?php include __DIR__ . '/../components/footer_admin.php'; ?>

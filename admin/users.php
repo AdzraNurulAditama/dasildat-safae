@@ -50,17 +50,17 @@ include '../components/header_admin.php';
 <style>
 /* 1. Global Background */
 body {
-    background-color: #f4f7fb;
-    background-image: 
-        radial-gradient(at 0% 0%, rgba(14, 165, 233, 0.05) 0px, transparent 50%),
-        radial-gradient(at 100% 0%, rgba(139, 92, 246, 0.05) 0px, transparent 50%);
+    background-color: #f5f8ff;
+    background-image:
+        radial-gradient(at 0% 0%, rgba(14, 165, 233, 0.10) 0px, transparent 45%),
+        radial-gradient(at 100% 0%, rgba(99, 102, 241, 0.12) 0px, transparent 45%);
     background-attachment: fixed;
-    color: #1e293b;
+    color: #0f172a;
 }
 
 .admin-page-wrapper {
     min-height: calc(100vh - 80px);
-    padding-top: 100px;
+    padding-top: 36px;
     padding-bottom: 80px;
 }
 
@@ -70,67 +70,110 @@ body {
     to { opacity: 1; transform: translateY(0); }
 }
 .animate-fade-up {
-    animation: fadeUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    animation: fadeUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) backwards;
 }
 
-/* 3. Typography */
+/* 3. Banner Judul */
+.admin-page-wrapper .container > .animate-fade-up:first-child {
+    position: relative;
+    overflow: hidden;
+    padding: 36px 34px;
+    border-radius: 28px;
+    background: linear-gradient(135deg, #0284c7, #4f46e5);
+    box-shadow: 0 22px 48px rgba(79, 70, 229, 0.25);
+}
+.admin-page-wrapper .container > .animate-fade-up:first-child::after {
+    content: "";
+    position: absolute;
+    right: -70px;
+    top: -120px;
+    width: 290px;
+    height: 290px;
+    border-radius: 50%;
+    border: 46px solid rgba(255, 255, 255, 0.12);
+    pointer-events: none;
+}
+.admin-page-wrapper .rounded-pill {
+    background: #ffffff !important;
+    color: #3730a3 !important;
+}
 .page-title {
-    font-size: 36px;
+    font-size: clamp(28px, 4vw, 40px);
     font-weight: 800;
     letter-spacing: -0.5px;
-    color: #0f172a;
+    color: #ffffff;
+}
+.admin-page-wrapper .page-title + .text-muted {
+    color: #eef2ff !important;
 }
 
-/* 4. Glass Card Container */
+/* 4. Card Container */
 .glass-table-card {
     background: #ffffff;
     border-radius: 24px;
-    border: 1px solid rgba(255,255,255,0.8);
-    box-shadow: 0 10px 40px -10px rgba(0,0,0,0.04);
+    border: 1px solid #e2e8f0;
+    box-shadow: 0 14px 38px rgba(49, 71, 140, 0.10);
     overflow: hidden;
 }
 
 /* 5. Custom Table Styling */
 .table-custom { margin-bottom: 0; }
 .table-custom thead th {
-    background: rgba(248, 250, 252, 0.8) !important;
-    border-bottom: 1px solid rgba(0,0,0,0.05);
-    color: #64748b;
+    background: #eef2ff !important;
+    border-bottom: 1px solid #c7d2fe;
+    color: #3730a3;
     font-size: 0.75rem;
-    font-weight: 700;
+    font-weight: 800;
     text-transform: uppercase;
     letter-spacing: 1px;
+    white-space: nowrap;
     padding: 18px 24px;
 }
 .table-custom tbody td {
-    padding: 16px 24px;
+    padding: 17px 24px;
     vertical-align: middle;
-    border-bottom: 1px solid rgba(0,0,0,0.03);
+    border-bottom: 1px solid #e2e8f0;
     color: #334155;
+    white-space: nowrap;
     transition: background-color 0.2s ease;
 }
 .table-custom tbody tr:hover td {
-    background-color: rgba(139, 92, 246, 0.02);
+    background-color: #f8faff;
+}
+.table-custom tbody tr td:first-child {
+    box-shadow: inset 0 0 0 0 #4f46e5;
+}
+.table-custom tbody tr:hover td:first-child {
+    box-shadow: inset 4px 0 0 0 #4f46e5;
 }
 .table-custom tbody tr:last-child td { border-bottom: none; }
 
 /* 6. User Avatar Initial */
 .avatar-initial {
-    width: 40px; height: 40px;
-    border-radius: 50%;
+    width: 46px; height: 46px;
+    flex-shrink: 0;
+    border-radius: 15px;
     display: flex; justify-content: center; align-items: center;
-    font-weight: 700;
-    background: linear-gradient(135deg, rgba(14, 165, 233, 0.1), rgba(139, 92, 246, 0.1));
-    color: #8b5cf6;
-    margin-right: 12px;
+    font-weight: 800;
+    font-size: 1.1rem;
+    background: linear-gradient(135deg, #0284c7, #4f46e5);
+    box-shadow: 0 8px 16px rgba(79, 70, 229, 0.22);
+    color: #ffffff;
+    margin-right: 14px;
+}
+.table-custom tbody tr:nth-child(3n+2) .avatar-initial {
+    background: linear-gradient(135deg, #7c3aed, #a21caf);
+}
+.table-custom tbody tr:nth-child(3n) .avatar-initial {
+    background: linear-gradient(135deg, #047857, #0e7490);
 }
 
 /* 7. Badges */
 .badge-role {
-    padding: 6px 14px;
-    border-radius: 8px;
-    font-size: 0.75rem;
-    font-weight: 700;
+    padding: 7px 14px;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 800;
     letter-spacing: 0.5px;
     text-transform: uppercase;
     display: inline-flex;
@@ -138,30 +181,42 @@ body {
     gap: 6px;
 }
 .role-admin {
-    background: rgba(139, 92, 246, 0.1);
-    color: #7c3aed;
-    border: 1px solid rgba(139, 92, 246, 0.2);
+    background: #ede9fe;
+    color: #5b21b6;
+    border: 1px solid #ddd6fe;
 }
 .role-user {
-    background: rgba(100, 116, 139, 0.1);
-    color: #475569;
-    border: 1px solid rgba(100, 116, 139, 0.2);
+    background: #e0f2fe;
+    color: #075985;
+    border: 1px solid #bae6fd;
 }
 
 /* 8. Action Button (Delete) */
 .btn-delete {
-    color: #94a3b8;
-    background: transparent;
-    border: 1px solid transparent;
-    width: 36px; height: 36px;
-    border-radius: 10px;
+    color: #be123c;
+    background: #fff1f2;
+    border: 1px solid #fecdd3;
+    width: 40px; height: 40px;
+    border-radius: 12px;
     display: inline-flex; justify-content: center; align-items: center;
     transition: all 0.2s ease;
 }
-.btn-delete:hover {
-    color: #ef4444;
-    background: rgba(239, 68, 68, 0.1);
-    border-color: rgba(239, 68, 68, 0.2);
+.btn-delete:hover,
+.btn-delete:focus-visible {
+    color: #ffffff;
+    background: #e11d48;
+    border-color: #e11d48;
+    transform: translateY(-2px);
+    box-shadow: 0 8px 16px rgba(225, 29, 72, 0.28);
+}
+
+@media (max-width: 575px) {
+    .admin-page-wrapper { padding-top: 20px; }
+    .admin-page-wrapper .container > .animate-fade-up:first-child { padding: 26px 20px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .animate-fade-up { animation: none; }
+    .table-custom tbody td, .btn-delete { transition: none; }
 }
 </style>
 

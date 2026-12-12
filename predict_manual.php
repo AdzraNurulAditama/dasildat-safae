@@ -1,4 +1,5 @@
 
+
 <?php
 session_start();
 
@@ -146,16 +147,18 @@ include 'components/header.php';
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
 
 <style>
+body { background: #f3f7f7 !important; }
+
 .pm {
     --pm-ink: #0f2027;
-    --pm-surface: #14292f;
-    --pm-surface-2: #1b343b;
-    --pm-line: #2b4850;
-    --pm-chalk: #eef1ea;
-    --pm-muted: #9db6ba;
+    --pm-surface: #ffffff;
+    --pm-surface-2: #f6f9f9;
+    --pm-line: #d5e1e2;
+    --pm-chalk: #0f2027;
+    --pm-muted: #50676d;
     --pm-amber: #f5b942;
-    --pm-mint: #6fd3b5;
-    --pm-danger: #ff9b8a;
+    --pm-mint: #12806a;
+    --pm-danger: #b3261e;
 
     max-width: 1120px;
     margin: 40px auto 80px;
@@ -275,13 +278,14 @@ include 'components/header.php';
 /* ---------- Kartu siswa (pratinjau langsung) ---------- */
 
 .pm-idcard {
-    background: var(--pm-chalk);
+    background: #ffffff;
+    border: 1px solid var(--pm-line);
     color: var(--pm-ink);
     border-radius: 18px;
     padding: 20px 20px 18px;
     position: relative;
     overflow: hidden;
-    box-shadow: 0 22px 40px -22px rgba(0, 0, 0, .65);
+    box-shadow: 0 22px 40px -22px rgba(15, 32, 39, .25);
 }
 
 .pm-idcard::before {
@@ -310,7 +314,7 @@ include 'components/header.php';
     font-size: 12px;
     font-weight: 700;
     background: var(--pm-ink);
-    color: var(--pm-chalk);
+    color: #ffffff;
     border-radius: 999px;
     padding: 4px 10px;
 }
@@ -420,7 +424,7 @@ include 'components/header.php';
     transition: border-color .2s, background .2s;
 }
 
-.pm-tile:hover .pm-tile-body { border-color: #44707a; }
+.pm-tile:hover .pm-tile-body { border-color: #8fb0b5; }
 
 .pm-tile-mark {
     flex: 0 0 52px;
@@ -431,8 +435,8 @@ include 'components/header.php';
     font-family: 'Bricolage Grotesque', sans-serif;
     font-weight: 800;
     font-size: 26px;
-    background: var(--pm-ink);
-    color: var(--pm-amber);
+    background: #fdf0d0;
+    color: #855600;
     transition: background .2s, color .2s;
 }
 
@@ -442,7 +446,7 @@ include 'components/header.php';
 
 .pm-tile input:checked + .pm-tile-body {
     border-color: var(--pm-amber);
-    background: rgba(245, 185, 66, .1);
+    background: rgba(245, 185, 66, .14);
 }
 
 .pm-tile input:checked + .pm-tile-body .pm-tile-mark {
@@ -489,7 +493,7 @@ include 'components/header.php';
     height: 48px;
     padding: 0 40px 0 14px;
     background-color: var(--pm-surface-2);
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%239db6ba' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%2350676d' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
     background-repeat: no-repeat;
     background-position: right 14px center;
     border: 2px solid var(--pm-line);
@@ -503,7 +507,7 @@ include 'components/header.php';
     transition: border-color .2s;
 }
 
-.pm-field select:hover { border-color: #44707a; }
+.pm-field select:hover { border-color: #8fb0b5; }
 
 .pm-field select:focus-visible {
     outline: 3px solid var(--pm-mint);
@@ -526,8 +530,8 @@ include 'components/header.php';
     margin: 22px 0 0;
     padding: 14px 16px;
     border-radius: 12px;
-    background: rgba(255, 155, 138, .12);
-    border: 1px solid rgba(255, 155, 138, .45);
+    background: #fdecea;
+    border: 1px solid #f2b8b5;
     color: var(--pm-danger);
     font-size: 14px;
     font-weight: 500;

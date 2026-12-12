@@ -1,4 +1,3 @@
-
 <?php
 session_start();
 require_once 'config/database.php';
@@ -133,26 +132,55 @@ include 'components/header.php';
 ?>
 
 <style>
+body { background: #f5f8ff !important; }
+
 .history-page {
+    --ink: #0f172a;
+    --text: #475569;
+    --line: #e2e8f0;
+    --soft: #f8faff;
+    --gradient: linear-gradient(135deg, #0284c7, #4f46e5);
+    --shadow: 0 1px 2px rgba(15,23,42,.04), 0 12px 32px rgba(49,71,140,.09);
     max-width: 1150px;
     margin: 120px auto 70px;
     padding: 0 22px;
-    color: #e2e8f0;
+    color: var(--ink);
 }
 
 /* HEADER */
 
 .history-heading {
-    margin-bottom: 30px;
+    position: relative;
+    overflow: hidden;
+    margin-bottom: 25px;
+    padding: 34px 32px;
+    border-radius: 24px;
+    background: var(--gradient);
+    box-shadow: 0 20px 44px rgba(79,70,229,.24);
+}
+
+.history-heading::after {
+    content: "";
+    position: absolute;
+    width: 260px;
+    height: 260px;
+    right: -70px;
+    top: -110px;
+    border-radius: 50%;
+    border: 42px solid rgba(255,255,255,.12);
+}
+
+.history-heading > * {
+    position: relative;
+    z-index: 1;
 }
 
 .history-heading .eyebrow {
     display: inline-block;
     padding: 7px 15px;
     border-radius: 30px;
-    color: #7dd3fc;
-    background: rgba(56,189,248,.12);
-    border: 1px solid rgba(56,189,248,.25);
+    color: #3730a3;
+    background: #fff;
     font-size: 11px;
     font-weight: 800;
     letter-spacing: 1.3px;
@@ -160,17 +188,19 @@ include 'components/header.php';
 }
 
 .history-heading h1 {
-    color: #f8fafc;
+    color: #fff;
     font-size: clamp(27px,4vw,36px);
     font-weight: 800;
+    letter-spacing: -.02em;
     margin-bottom: 10px;
 }
 
 .history-heading p {
-    color: #94a3b8;
+    max-width: 620px;
+    margin-bottom: 0;
+    color: #eef2ff;
     font-size: 14px;
     line-height: 1.7;
-    margin: 0;
 }
 
 /* STATISTIK */
@@ -179,71 +209,63 @@ include 'components/header.php';
     display: grid;
     grid-template-columns: repeat(4,minmax(0,1fr));
     gap: 17px;
-    margin-bottom: 30px;
+    margin-bottom: 25px;
 }
 
 .stat-card {
-    background: #172338;
-    border: 1px solid rgba(125,211,252,.13);
-    border-radius: 17px;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 18px;
     padding: 21px;
     display: flex;
     align-items: center;
     gap: 15px;
+    box-shadow: var(--shadow);
+    transition: transform .2s, box-shadow .2s;
+}
+
+.stat-card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 20px 36px rgba(49,71,140,.15);
 }
 
 .stat-icon {
-    width: 46px;
-    height: 46px;
+    width: 52px;
+    height: 52px;
     display: flex;
     align-items: center;
     justify-content: center;
-    border-radius: 13px;
-    font-size: 20px;
+    border-radius: 15px;
+    font-size: 23px;
     flex-shrink: 0;
 }
 
-.stat-icon.total {
-    background: rgba(56,189,248,.13);
-    color: #38bdf8;
-}
-
-.stat-icon.high {
-    background: rgba(34,197,94,.13);
-    color: #4ade80;
-}
-
-.stat-icon.middle {
-    background: rgba(234,179,8,.13);
-    color: #facc15;
-}
-
-.stat-icon.low {
-    background: rgba(239,68,68,.13);
-    color: #f87171;
-}
+.stat-icon.total { background: var(--gradient); color: #fff; }
+.stat-icon.high { background: #d1fae5; color: #047857; }
+.stat-icon.middle { background: #fef3c7; color: #b45309; }
+.stat-icon.low { background: #ffe4e6; color: #be123c; }
 
 .stat-info span {
     display: block;
-    color: #94a3b8;
-    font-size: 11px;
-    margin-bottom: 5px;
+    color: var(--text);
+    font-size: 12px;
+    margin-bottom: 3px;
 }
 
 .stat-info strong {
-    color: #f8fafc;
-    font-size: 23px;
+    color: var(--ink);
+    font-size: 28px;
     font-weight: 800;
 }
 
 /* KONTEN RIWAYAT */
 
 .history-card {
-    background: #172338;
-    border: 1px solid rgba(125,211,252,.15);
-    border-radius: 20px;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 22px;
     padding: 25px;
-    box-shadow: 0 18px 45px rgba(0,0,0,.15);
+    box-shadow: var(--shadow);
 }
 
 .history-card-header {
@@ -257,31 +279,33 @@ include 'components/header.php';
 .history-title {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 13px;
 }
 
 .history-title-icon {
-    width: 43px;
-    height: 43px;
+    width: 46px;
+    height: 46px;
     display: flex;
     align-items: center;
     justify-content: center;
-    border-radius: 12px;
-    background: rgba(56,189,248,.13);
-    color: #38bdf8;
-    font-size: 19px;
+    flex-shrink: 0;
+    border-radius: 13px;
+    background: var(--gradient);
+    box-shadow: 0 8px 18px rgba(79,70,229,.25);
+    color: #fff;
+    font-size: 20px;
 }
 
 .history-title h3 {
-    color: #f8fafc;
-    font-size: 16px;
+    color: var(--ink);
+    font-size: 17px;
     font-weight: 800;
     margin: 0;
 }
 
 .history-title p {
-    color: #94a3b8;
-    font-size: 11px;
+    color: var(--text);
+    font-size: 12px;
     margin: 4px 0 0;
 }
 
@@ -292,20 +316,20 @@ include 'components/header.php';
     align-items: center;
     justify-content: center;
     gap: 8px;
-    padding: 10px 15px;
-    background: rgba(239,68,68,.1);
-    border: 1px solid rgba(248,113,113,.3);
-    border-radius: 10px;
-    color: #fca5a5;
-    font-size: 11px;
+    padding: 10px 17px;
+    background: #fff;
+    border: 1px solid #fda4af;
+    border-radius: 50px;
+    color: #be123c;
+    font-size: 12px;
     font-weight: 700;
     cursor: pointer;
     transition: .2s;
 }
 
 .delete-btn:hover {
-    background: rgba(239,68,68,.2);
-    color: #fecaca;
+    background: #ffe4e6;
+    color: #9f1239;
 }
 
 .detail-btn {
@@ -313,20 +337,22 @@ include 'components/header.php';
     align-items: center;
     justify-content: center;
     gap: 7px;
-    padding: 9px 13px;
-    background: rgba(56,189,248,.12);
-    border: 1px solid rgba(56,189,248,.25);
-    border-radius: 9px;
-    color: #7dd3fc;
-    font-size: 11px;
+    padding: 9px 15px;
+    background: #eef2ff;
+    border: 1px solid #c7d2fe;
+    border-radius: 50px;
+    color: #3730a3;
+    font-size: 12px;
     font-weight: 700;
+    white-space: nowrap;
     text-decoration: none;
     transition: .2s;
 }
 
 .detail-btn:hover {
-    background: rgba(56,189,248,.22);
-    color: #bae6fd;
+    background: var(--gradient);
+    border-color: transparent;
+    color: #fff;
 }
 
 /* TABEL */
@@ -334,6 +360,8 @@ include 'components/header.php';
 .table-wrapper {
     width: 100%;
     overflow-x: auto;
+    border: 1px solid var(--line);
+    border-radius: 16px;
 }
 
 .history-table {
@@ -343,24 +371,24 @@ include 'components/header.php';
 }
 
 .history-table thead {
-    background: #0f1b2e;
+    background: #eef2ff;
 }
 
 .history-table th {
-    padding: 15px 14px;
-    color: #94a3b8;
-    font-size: 11px;
+    padding: 15px 16px;
+    color: #3730a3;
+    font-size: 12px;
     font-weight: 800;
     text-align: left;
     white-space: nowrap;
-    border-bottom: 1px solid #334155;
+    border-bottom: 1px solid #c7d2fe;
 }
 
 .history-table td {
-    padding: 17px 14px;
-    color: #cbd5e1;
-    font-size: 12px;
-    border-bottom: 1px solid rgba(148,163,184,.1);
+    padding: 17px 16px;
+    color: #334155;
+    font-size: 13px;
+    border-bottom: 1px solid var(--line);
     vertical-align: middle;
 }
 
@@ -369,7 +397,7 @@ include 'components/header.php';
 }
 
 .history-table tbody tr:hover {
-    background: rgba(56,189,248,.045);
+    background: var(--soft);
 }
 
 .history-table tbody tr:last-child td {
@@ -383,13 +411,13 @@ include 'components/header.php';
 }
 
 .date-info strong {
-    color: #e2e8f0;
-    font-size: 12px;
+    color: var(--ink);
+    font-size: 13px;
 }
 
 .date-info small {
     color: #64748b;
-    font-size: 10px;
+    font-size: 11px;
 }
 
 /* BADGE KELAS */
@@ -398,43 +426,30 @@ include 'components/header.php';
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    padding: 7px 11px;
+    padding: 7px 13px;
     border-radius: 30px;
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 800;
     white-space: nowrap;
 }
 
-.class-badge.high {
-    color: #86efac;
-    background: rgba(34,197,94,.12);
-    border: 1px solid rgba(74,222,128,.2);
-}
-
-.class-badge.middle {
-    color: #fde047;
-    background: rgba(234,179,8,.12);
-    border: 1px solid rgba(250,204,21,.2);
-}
-
-.class-badge.low {
-    color: #fca5a5;
-    background: rgba(239,68,68,.12);
-    border: 1px solid rgba(248,113,113,.2);
-}
+.class-badge.high { color: #065f46; background: #d1fae5; border: 1px solid #a7f3d0; }
+.class-badge.middle { color: #92400e; background: #fef3c7; border: 1px solid #fde68a; }
+.class-badge.low { color: #9f1239; background: #ffe4e6; border: 1px solid #fecdd3; }
 
 .confidence-value {
-    color: #7dd3fc;
+    color: #4338ca;
+    font-size: 14px;
     font-weight: 800;
 }
 
 .model-label {
     display: inline-block;
-    padding: 6px 10px;
-    border-radius: 7px;
-    background: #26364d;
-    color: #cbd5e1;
-    font-size: 10px;
+    padding: 6px 11px;
+    border-radius: 8px;
+    background: #f1f5f9;
+    color: #334155;
+    font-size: 11px;
     font-weight: 700;
 }
 
@@ -443,24 +458,28 @@ include 'components/header.php';
 .empty-state {
     text-align: center;
     padding: 65px 20px;
+    border: 2px dashed #c7d2fe;
+    border-radius: 18px;
+    background: var(--soft);
 }
 
 .empty-icon {
-    width: 75px;
-    height: 75px;
+    width: 82px;
+    height: 82px;
     display: flex;
     align-items: center;
     justify-content: center;
     margin: 0 auto 20px;
-    border-radius: 22px;
-    background: rgba(56,189,248,.1);
-    color: #38bdf8;
-    font-size: 32px;
+    border-radius: 24px;
+    background: var(--gradient);
+    box-shadow: 0 14px 30px rgba(79,70,229,.28);
+    color: #fff;
+    font-size: 36px;
 }
 
 .empty-state h3 {
-    color: #f8fafc;
-    font-size: 18px;
+    color: var(--ink);
+    font-size: 20px;
     font-weight: 800;
     margin-bottom: 9px;
 }
@@ -468,8 +487,8 @@ include 'components/header.php';
 .empty-state p {
     max-width: 400px;
     margin: 0 auto 22px;
-    color: #94a3b8;
-    font-size: 12px;
+    color: var(--text);
+    font-size: 13px;
     line-height: 1.8;
 }
 
@@ -478,20 +497,43 @@ include 'components/header.php';
     align-items: center;
     justify-content: center;
     gap: 8px;
-    padding: 13px 20px;
-    border-radius: 11px;
-    background: linear-gradient(135deg,#38bdf8,#818cf8);
-    color: #0f172a;
+    padding: 14px 26px;
+    border-radius: 50px;
+    background: var(--gradient);
+    box-shadow: 0 12px 26px rgba(79,70,229,.3);
+    color: #fff;
     text-decoration: none;
-    font-size: 12px;
+    font-size: 13px;
     font-weight: 800;
     transition: .2s;
 }
 
 .start-predict-btn:hover {
-    color: #0f172a;
+    color: #fff;
     transform: translateY(-2px);
 }
+
+/* ANIMASI MASUK */
+
+@keyframes historyFadeUp {
+    from { opacity: 0; transform: translateY(22px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+.history-page > * { animation: historyFadeUp .6s ease backwards; }
+.history-page > :nth-child(2) { animation-delay: .1s; }
+.history-page > :nth-child(3) { animation-delay: .2s; }
+
+@media (prefers-reduced-motion: reduce) {
+    .history-page *,
+    .history-page > * {
+        animation: none !important;
+        transition: none !important;
+        transform: none !important;
+    }
+}
+
+/* RESPONSIVE */
 
 @media(max-width:850px) {
     .stats-grid {
@@ -500,6 +542,10 @@ include 'components/header.php';
 }
 
 @media(max-width:600px) {
+    .history-heading {
+        padding: 26px 20px;
+    }
+
     .history-page {
         margin-top: 100px;
     }
