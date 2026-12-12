@@ -31,13 +31,13 @@ $total_visited_resources = 0;
 $total_discussion = 0;
 
 if ($csv_file_path !== null && ($handle = fopen($csv_file_path, "r")) !== false) {
-    $headers = fgetcsv($handle, 0, ",");
+    $headers = fgetcsv($handle, 0, ",", '"', "");
     if ($headers !== false) {
         $headers[0] = preg_replace('/^\xEF\xBB\xBF/', '', $headers[0]);
         $headers = array_map('trim', $headers);
         $total_features = count(array_diff($headers, ['Class']));
 
-        while (($data = fgetcsv($handle, 0, ",")) !== false) {
+        while (($data = fgetcsv($handle, 0, ",", '"', "")) !== false) {
             if (count($data) !== count($headers)) continue;
             $row = array_combine($headers, $data);
             if ($row === false) continue;

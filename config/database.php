@@ -1,6 +1,6 @@
 <?php
 
-$host = "localhost";
+$host = "127.0.0.1";
 $user = "root";
 $pass = "190606";
 $db   = "education_ml";
