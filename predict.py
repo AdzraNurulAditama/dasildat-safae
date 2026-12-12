@@ -20,9 +20,9 @@ def load_dataset(file_path):
 
     if ext == ".csv":
         try:
-            return pd.read_csv(file_path)
+            return pd.read_csv(file_path, sep=';')
         except UnicodeDecodeError:
-            return pd.read_csv(file_path, encoding="latin1")
+            return pd.read_csv(file_path, sep=';', encoding="latin1")
 
     if ext in [".xlsx", ".xls"]:
         return pd.read_excel(file_path)
