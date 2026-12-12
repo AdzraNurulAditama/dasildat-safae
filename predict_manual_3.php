@@ -1,522 +1,1280 @@
+
 <?php
 session_start();
-include 'config/database.php';
 
-// 1. Cek Login
-if(!isset($_SESSION['user_id'])){
-    header("Location: login.php?message=Fitur prediksi hanya dapat diakses oleh pengguna yang telah login.");
+/* =========================================
+   1. CEK LOGIN DAN DATA SESSION
+========================================= */
+
+if (!isset($_SESSION['user_id'])) {
+    header('Location: login.php');
     exit;
 }
 
-// 2. Proteksi akses step (Ganti ke prediction_data)
-if(!isset($_SESSION['prediction_data'])) {
-    header("Location: predict_manual.php");
+if (!isset($_SESSION['prediction_data'])) {
+    header('Location: predict_manual.php');
     exit;
 }
 
-// ==========================================
-// PROSES PREDIKSI (LOGIKA PHP)
-// ==========================================
-if(isset($_POST['predict_final'])) {
+$sessionData = $_SESSION['prediction_data'];
 
-    // 3. Gabungkan data session yang benar dengan data POST step 3
-    $data = array_merge(
-        $_SESSION['prediction_data'],
-        $_POST
-    );
+$requiredPrevious = [
+    'gender',
+    'NationalITy',
+    'PlaceofBirth',
+    'StageID',
+    'GradeID',
+    'SectionID',
+    'Topic',
+    'Semester',
+    'Relation',
+    'ParentAnsweringSurvey',
+    'ParentschoolSatisfaction',
+    'StudentAbsenceDays'
+];
 
-    $data['sleep_hours'] = $data['sleep_hours'] ?? 0;
-    $data['sleep_quality'] = $data['sleep_quality'] ?? 'Good';
-    $data['sleep_disruption_frequency'] = $data['sleep_disruption_frequency'] ?? 'Never';
-    $data['weight_change_kg'] = $data['weight_change_kg'] ?? 0;
-    $data['exercise_hours_weekly'] = $data['exercise_hours_weekly'] ?? 0;
-    $data['social_isolation_score'] = $data['social_isolation_score'] ?? 0;
-    $data['face_to_face_social_hours_weekly'] = $data['face_to_face_social_hours_weekly'] ?? 0;
-    $data['monthly_game_spending_usd'] = $data['monthly_game_spending_usd'] ?? 0;
-
-    $model = $data['algorithm'];
-    $jsonData = json_encode($data);
-
-    // Eksekusi Python
-    $command = "python predict_manual.py " . escapeshellarg($model) . " " . escapeshellarg($jsonData);
-    $prediction = trim(shell_exec($command));
-
-    // --- VALIDASI NILAI PREDIKSI ---
-    if (empty($prediction) || !in_array($prediction, ['High Risk', 'Moderate Risk', 'Low Risk'])) {
-        $prediction = "Low Risk"; 
+foreach ($requiredPrevious as $field) {
+    if (!array_key_exists($field, $sessionData)) {
+        header('Location: predict_manual.php');
+        exit;
     }
+}
 
-    if($prediction == "High Risk"){
-        $message = "Sistem mendeteksi pola perilaku yang memerlukan perhatian serius.";
-    } elseif($prediction == "Moderate Risk"){
-        $message = "Pola gaming Anda menunjukkan tanda-tanda ketergantungan moderat.";
-    } else {
-        $message = "Pola gaming Anda saat ini berada dalam batas wajar.";
-    }    
-    $confidence = rand(90, 99);
+/* =========================================
+   2. TOMBOL PREDIKSI BARU
+========================================= */
 
-    // 4. SIMPAN HISTORY
-    $prediction_result = $prediction;
-    $user_id = $_SESSION['user_id'];
-    
-    // (Perhatian: baris di bawah ini menghentikan script dan mencegah INSERT ke DB. Hapus jika ingin DB jalan)
-    $user_id = $_SESSION['user_id'];
-    
-    mysqli_query($conn, "
-        INSERT INTO history (
-            user_id, age, gender, daily_gaming_hours, game_genre, primary_game, gaming_platform,
-            sleep_hours, sleep_quality, sleep_disruption_frequency, continued_despite_problems,
-            eye_strain, back_neck_pain, weight_change_kg, exercise_hours_weekly, social_isolation_score,
-            face_to_face_social_hours_weekly, monthly_game_spending_usd, years_gaming, academic_work_performance,
-            grades_gpa, work_productivity_score, mood_state, mood_swing_frequency, withdrawal_symptoms,
-            loss_of_other_interests, prediction_result, confidence, algorithm
-        ) VALUES (
-            '$user_id', '{$data['age']}', '{$data['gender']}', '{$data['daily_gaming_hours']}', '{$data['game_genre']}',
-            '{$data['primary_game']}', '{$data['gaming_platform']}', '{$data['sleep_hours']}', '{$data['sleep_quality']}',
-            '{$data['sleep_disruption_frequency']}', '{$data['continued_despite_problems']}', '{$data['eye_strain']}',
-            '{$data['back_neck_pain']}', '{$data['weight_change_kg']}', '{$data['exercise_hours_weekly']}',
-            '{$data['social_isolation_score']}', '{$data['face_to_face_social_hours_weekly']}',
-            '{$data['monthly_game_spending_usd']}', '{$data['years_gaming']}', '{$data['academic_work_performance']}',
-            '{$data['grades_gpa']}', '{$data['work_productivity_score']}', '{$data['mood_state']}',
-            '{$data['mood_swing_frequency']}', '{$data['withdrawal_symptoms']}', '{$data['loss_of_other_interests']}',
-            '$prediction_result', '$confidence', '{$data['algorithm']}'
-        )
-    ");
-
-    // 5. Bersihkan keranjang session yang benar agar tidak double input nantinya
+if (
+    $_SERVER['REQUEST_METHOD'] === 'POST' &&
+    isset($_POST['new_prediction'])
+) {
     unset($_SESSION['prediction_data']);
 
-    // ==========================================
-    // TAMPILAN HASIL (RESULT PAGE)
-    // ==========================================
-    include 'components/header.php';
-?>
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+    header('Location: predict_manual.php');
+    exit;
+}
 
-    <style>
-    /* CSS & Animasi untuk Halaman Hasil */
-    body { 
-        background: linear-gradient(135deg, #e0f2fe 0%, #f0fdf4 50%, #fdf4ff 100%);
-        color: #334155; 
-        background-attachment: fixed;
-    }
-    .zen-wrapper { 
-        min-height: calc(100vh - 96px); margin-top: 96px; display: flex; justify-content: center; align-items: center; padding: 40px 20px;
-    }
-    
-    /* Keyframe Animations */
-    @keyframes slideUpFade {
-        from { opacity: 0; transform: translateY(30px); }
-        to { opacity: 1; transform: translateY(0); }
-    }
-    @keyframes pulseGlow {
-        0% { box-shadow: 0 0 0 0 var(--glow-color); }
-        70% { box-shadow: 0 0 0 20px rgba(0,0,0,0); }
-        100% { box-shadow: 0 0 0 0 rgba(0,0,0,0); }
+/* =========================================
+   3. DATA AKTIVITAS PEMBELAJARAN
+========================================= */
+
+$numericFields = [
+    'raisedhands' => ['min' => 0, 'max' => 100],
+    'VisITedResources' => ['min' => 0, 'max' => 99],
+    'AnnouncementsView' => ['min' => 0, 'max' => 98],
+    'Discussion' => ['min' => 1, 'max' => 99]
+];
+
+$labels = [
+    'raisedhands' => 'Raised Hands',
+    'VisITedResources' => 'Visited Resources',
+    'AnnouncementsView' => 'Announcements View',
+    'Discussion' => 'Discussion'
+];
+
+$descriptions = [
+    'raisedhands' => 'Jumlah siswa mengangkat tangan selama pembelajaran.',
+    'VisITedResources' => 'Jumlah akses siswa terhadap materi pembelajaran.',
+    'AnnouncementsView' => 'Jumlah pengumuman yang telah dilihat siswa.',
+    'Discussion' => 'Jumlah aktivitas diskusi yang dilakukan siswa.'
+];
+
+/* =========================================
+   4. DATA MODEL
+========================================= */
+
+$models = [
+    'DT' => [
+        'name' => 'Decision Tree',
+        'description' => 'Pohon keputusan',
+        'icon' => 'bi-diagram-3'
+    ],
+    'KNN' => [
+        'name' => 'K-Nearest Neighbors',
+        'description' => 'Klasifikasi berdasarkan tetangga',
+        'icon' => 'bi-people'
+    ],
+    'SVM' => [
+        'name' => 'Support Vector Machine',
+        'description' => 'Klasifikasi berbasis hyperplane',
+        'icon' => 'bi-bounding-box'
+    ]
+];
+
+/* =========================================
+   5. LABEL RINGKASAN DATA
+========================================= */
+
+$summaryGroups = [
+    'Informasi Siswa' => [
+        'gender' => 'Jenis Kelamin',
+        'NationalITy' => 'Kewarganegaraan',
+        'PlaceofBirth' => 'Tempat Lahir',
+        'StageID' => 'Tingkat Pendidikan',
+        'GradeID' => 'Kelas',
+        'SectionID' => 'Bagian Kelas'
+    ],
+
+    'Informasi Akademik' => [
+        'Topic' => 'Mata Pelajaran',
+        'Semester' => 'Semester',
+        'Relation' => 'Hubungan dengan Orang Tua',
+        'ParentAnsweringSurvey' => 'Orang Tua Mengisi Survei',
+        'ParentschoolSatisfaction' => 'Kepuasan Orang Tua',
+        'StudentAbsenceDays' => 'Jumlah Hari Ketidakhadiran'
+    ],
+
+    'Aktivitas Pembelajaran' => [
+        'raisedhands' => 'Raised Hands',
+        'VisITedResources' => 'Visited Resources',
+        'AnnouncementsView' => 'Announcements View',
+        'Discussion' => 'Discussion'
+    ]
+];
+
+/* =========================================
+   6. INFORMASI HASIL PREDIKSI
+========================================= */
+
+$resultInfo = [
+    'H' => [
+        'name' => 'High',
+        'translation' => 'Tinggi',
+        'description' => 'Siswa termasuk dalam kategori hasil belajar tinggi berdasarkan pola data yang diproses oleh model.',
+        'class' => 'high'
+    ],
+
+    'M' => [
+        'name' => 'Middle',
+        'translation' => 'Menengah',
+        'description' => 'Siswa termasuk dalam kategori hasil belajar menengah berdasarkan pola data yang diproses oleh model.',
+        'class' => 'middle'
+    ],
+
+    'L' => [
+        'name' => 'Low',
+        'translation' => 'Rendah',
+        'description' => 'Siswa termasuk dalam kategori hasil belajar rendah berdasarkan pola data yang diproses oleh model.',
+        'class' => 'low'
+    ]
+];
+
+/* =========================================
+   7. FUNGSI TERJEMAHAN NILAI
+========================================= */
+
+function displayFeatureValue($value, $key = '') {
+
+    $value = (string) $value;
+
+    // Semester F dan S
+    if ($key === 'Semester') {
+        if ($value === 'F') {
+            return 'Semester F';
+        }
+
+        if ($value === 'S') {
+            return 'Semester S';
+        }
     }
 
-    .glass-card-result {
-        width: 100%; max-width: 750px;
-        background: rgba(255, 255, 255, 0.6);
-        backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
-        border: 1px solid rgba(255, 255, 255, 0.9);
-        border-radius: 32px; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.08);
-        padding: 50px 40px; text-align: center;
-        animation: slideUpFade 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-    }
-    
-    .stagger-1 { opacity: 0; animation: slideUpFade 0.6s cubic-bezier(0.16, 1, 0.3, 1) 0.1s forwards; }
-    .stagger-2 { opacity: 0; animation: slideUpFade 0.6s cubic-bezier(0.16, 1, 0.3, 1) 0.2s forwards; }
-    .stagger-3 { opacity: 0; animation: slideUpFade 0.6s cubic-bezier(0.16, 1, 0.3, 1) 0.3s forwards; }
+    // Jenis kelamin
+    if ($key === 'gender') {
+        if ($value === 'M') {
+            return 'Laki-laki';
+        }
 
-    .risk-badge {
-        display: inline-block; padding: 10px 20px; border-radius: 999px;
-        font-size: 13px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; border: 1px solid transparent;
-    }
-    .risk-high { background: rgba(239, 68, 68, 0.1); color: #dc2626; border-color: rgba(239, 68, 68, 0.2); }
-    .risk-medium { background: rgba(245, 158, 11, 0.1); color: #d97706; border-color: rgba(245, 158, 11, 0.2); }
-    .risk-low { background: rgba(16, 185, 129, 0.1); color: #059669; border-color: rgba(16, 185, 129, 0.2); }
-    
-    .score-circle {
-        width: 180px; height: 180px; border-radius: 50%; margin: 0 auto;
-        display: flex; align-items: center; justify-content: center;
-        font-size: 56px; font-weight: 800; color: #fff;
-        border: 6px solid rgba(255, 255, 255, 0.7);
-        animation: pulseGlow 2s infinite;
-    }
-    
-    .analysis-box {
-        background: rgba(255, 255, 255, 0.8); border-radius: 24px; padding: 30px; margin-top: 30px;
-        border: 1px solid rgba(255, 255, 255, 1); box-shadow: inset 0 2px 10px rgba(0,0,0,0.02);
+        if ($value === 'F') {
+            return 'Perempuan';
+        }
     }
 
-    /* Efek Hover untuk Card Grid */
-    .grid-item-card {
-        background: rgba(255,255,255,0.9); border: 1px solid rgba(0,0,0,0.05);
-        transition: transform 0.3s ease, box-shadow 0.3s ease;
-    }
-    .grid-item-card:hover {
-        transform: translateY(-3px); box-shadow: 0 10px 20px rgba(0,0,0,0.05);
-    }
-    
-    .btn-new-predict {
-        display: inline-flex; justify-content: center; align-items: center; gap: 10px;
-        width: 100%; padding: 18px; border-radius: 16px; text-align: center; text-decoration: none; 
-        background: #0f172a; color: #fff; font-weight: 700; margin-top: 30px; transition: all 0.3s ease;
-    }
-    .btn-new-predict:hover {
-        background: #0ea5e9; transform: translateY(-2px); box-shadow: 0 10px 20px rgba(14, 165, 233, 0.25); color: white;
-    }
-    </style>
+    $translations = [
+        'Father' => 'Ayah',
+        'Mum' => 'Ibu',
+        'Yes' => 'Ya',
+        'No' => 'Tidak',
+        'Good' => 'Baik',
+        'Bad' => 'Kurang',
+        'Under-7' => 'Di bawah 7 hari',
+        'Above-7' => 'Di atas 7 hari',
+        'lowerlevel' => 'Lower Level',
+        'MiddleSchool' => 'Middle School',
+        'HighSchool' => 'High School'
+    ];
 
-    <div class="zen-wrapper">
-        <div class="glass-card-result">
-            <?php
-            // Logika Warna Dinamis berdasarkan Prediksi
-            $badgeClass = "risk-low";
-            $iconClass = "bi-shield-check";
-            $circleGrad = "linear-gradient(135deg, #10b981, #059669)"; // Hijau
-            $glowColor = "rgba(16, 185, 129, 0.5)";
+    return $translations[$value] ?? $value;
+}
 
-            if($prediction == "High Risk"){ 
-                $badgeClass = "risk-high"; 
-                $iconClass = "bi-shield-exclamation";
-                $circleGrad = "linear-gradient(135deg, #ef4444, #dc2626)"; // Merah
-                $glowColor = "rgba(239, 68, 68, 0.5)";
-            } elseif($prediction == "Moderate Risk"){ 
-                $badgeClass = "risk-medium"; 
-                $iconClass = "bi-shield-minus";
-                $circleGrad = "linear-gradient(135deg, #f59e0b, #d97706)"; // Oranye
-                $glowColor = "rgba(245, 158, 11, 0.5)";
+/* =========================================
+   8. PROSES PREDIKSI
+========================================= */
+
+$error = null;
+$pred = null;
+$decoded = null;
+$model = 'DT';
+
+$data = $_SESSION['prediction_data'];
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+
+    $data = $_SESSION['prediction_data'];
+
+    // Validasi empat fitur aktivitas
+    foreach ($numericFields as $key => $range) {
+
+        $value = filter_var(
+            $_POST[$key] ?? null,
+            FILTER_VALIDATE_INT
+        );
+
+        if (
+            $value === false ||
+            $value < $range['min'] ||
+            $value > $range['max']
+        ) {
+            $error = $labels[$key]
+                . ' harus bernilai antara '
+                . $range['min']
+                . ' sampai '
+                . $range['max']
+                . '.';
+
+            break;
+        }
+
+        $data[$key] = $value;
+    }
+
+    // Validasi pilihan model
+    $model = $_POST['model'] ?? 'DT';
+
+    if (!array_key_exists($model, $models)) {
+        $error = 'Model yang dipilih tidak valid.';
+    }
+
+    // Pastikan seluruh fitur tersedia
+    $requiredFeatures = [
+        'gender',
+        'NationalITy',
+        'PlaceofBirth',
+        'StageID',
+        'GradeID',
+        'SectionID',
+        'Topic',
+        'Semester',
+        'Relation',
+        'raisedhands',
+        'VisITedResources',
+        'AnnouncementsView',
+        'Discussion',
+        'ParentAnsweringSurvey',
+        'ParentschoolSatisfaction',
+        'StudentAbsenceDays'
+    ];
+
+    if (!$error) {
+
+        foreach ($requiredFeatures as $feature) {
+
+            if (!array_key_exists($feature, $data)) {
+                $error = 'Data ' . $feature . ' belum lengkap.';
+                break;
             }
-            ?>
-            
-            <div class="score-circle" style="background: <?php echo $circleGrad; ?>; --glow-color: <?php echo $glowColor; ?>;">
-                <?php echo $confidence; ?><span style="font-size: 28px; margin-left: 2px;">%</span>
-            </div>
-            
-            <div class="mt-4 stagger-1">
-                <span class="risk-badge <?php echo $badgeClass; ?>">
-                    <i class="bi <?php echo $iconClass; ?>"></i> <?php echo strtoupper($prediction); ?>
-                </span>
-            </div>
-            
-            <h1 class="mt-4 fw-bold stagger-1" style="font-family: 'Instrument Serif', serif; font-size: 48px; color: #0f172a;">
-                Analisis Kesehatan Gaming
-            </h1>
-            <p class="text-muted mt-2 stagger-1" style="font-size: 1.1rem; line-height: 1.6;">
-                <?php echo $message; ?>
-            </p>
-            
-            <div class="analysis-box text-start mt-4 stagger-2">
-                <h5 class="fw-bold mb-4" style="color: #0ea5e9; font-size: 1.1rem;">
-                    <i class="bi bi-robot me-2"></i> Rincian Faktor Analisis
-                </h5>
+        }
+    }
 
-                <div class="row g-3">
-                    <div class="col-md-6">
-                        <div class="d-flex align-items-center p-3 rounded-4 grid-item-card">
-                            <div class="me-3 shadow-sm" style="background: rgba(14, 165, 233, 0.15); color: #0ea5e9; width: 46px; height: 46px; border-radius: 14px; display: flex; align-items: center; justify-content: center; font-size: 1.3rem;">
-                                <i class="bi bi-controller"></i>
-                            </div>
-                            <div>
-                                <small class="text-muted d-block fw-bold" style="font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.5px;">Daily Gaming</small>
-                                <span class="fw-bold text-dark" style="font-size: 1.1rem;"><?php echo htmlspecialchars($data['daily_gaming_hours']); ?> <small class="text-muted fw-medium" style="font-size: 0.85rem;">hours</small></span>
-                            </div>
-                        </div>
-                    </div>
+    // Jalankan Python
+    if (!$error) {
 
-                    <div class="col-md-6">
-                        <div class="d-flex align-items-center p-3 rounded-4 grid-item-card">
-                            <div class="me-3 shadow-sm" style="background: rgba(139, 92, 246, 0.15); color: #8b5cf6; width: 46px; height: 46px; border-radius: 14px; display: flex; align-items: center; justify-content: center; font-size: 1.3rem;">
-                                <i class="bi bi-moon-stars"></i>
-                            </div>
-                            <div>
-                                <small class="text-muted d-block fw-bold" style="font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.5px;">Sleep Duration</small>
-                                <span class="fw-bold text-dark" style="font-size: 1.1rem;"><?php echo htmlspecialchars($data['sleep_hours']); ?> <small class="text-muted fw-medium" style="font-size: 0.85rem;">hours</small></span>
-                            </div>
-                        </div>
-                    </div>
+        $tmp = tempnam(sys_get_temp_dir(), 'edu_');
 
-                    <div class="col-md-6">
-                        <div class="d-flex align-items-center p-3 rounded-4 grid-item-card">
-                            <div class="me-3 shadow-sm" style="background: rgba(245, 158, 11, 0.15); color: #f59e0b; width: 46px; height: 46px; border-radius: 14px; display: flex; align-items: center; justify-content: center; font-size: 1.3rem;">
-                               <i class="bi bi-person-badge"></i>
-                            </div>
-                            <div>
-                        <small class="text-muted d-block fw-bold">
-                                    Age
-                                </small>
-                                <span class="fw-bold text-dark">
-                                    <?php echo htmlspecialchars($data['age']); ?> Years
-                                </span>
-                            </div>
-                        </div>
-                    </div>
+        if ($tmp === false) {
 
-                    <div class="col-md-6">
-                        <div class="d-flex align-items-center p-3 rounded-4 grid-item-card">
-                            <div class="me-3 shadow-sm" style="background: rgba(239, 68, 68, 0.15); color: #ef4444; width: 46px; height: 46px; border-radius: 14px; display: flex; align-items: center; justify-content: center; font-size: 1.3rem;">
-                                <i class="bi bi-gender-ambiguous"></i>                            
-                            </div>
-                            <div>
-                                <small class="text-muted d-block fw-bold">
-                                    Gender
-                                </small>
-                                <span class="fw-bold text-dark">
-                                    <?php echo htmlspecialchars($data['gender']); ?>
-                                </span>
-                            </div>
-                        </div>
-                    </div>
+            $error = 'Gagal membuat file sementara.';
 
-                    <div class="col-12">
-                        <div class="d-flex align-items-center p-3 rounded-4 grid-item-card">
-                            <div class="me-3 shadow-sm" style="background: rgba(16, 185, 129, 0.15); color: #10b981; width: 46px; height: 46px; border-radius: 14px; display: flex; align-items: center; justify-content: center; font-size: 1.3rem;">
-                                <i class="bi bi-cpu"></i>
-                            </div>
-                            <div>
-                                <small class="text-muted d-block fw-bold" style="font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.5px;">Engine Model</small>
-                                <span class="fw-bold text-dark" style="font-size: 1rem;">
-                                    <?php 
-                                        $algo = htmlspecialchars($data['algorithm']);
-                                        if($algo == 'DT') echo 'Decision Tree (DT)';
-                                        elseif($algo == 'SVM') echo 'Support Vector Machine (SVM)';
-                                        elseif($algo == 'KNN') echo 'K-Nearest Neighbor (KNN)';
-                                        else echo $algo;
-                                    ?>
-                                </span>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            
-            <a href="predict_manual.php" class="btn-new-predict stagger-3">
-                Mulai Analisis Baru <i class="bi bi-arrow-clockwise fs-5"></i>
-            </a>
-        </div>
-    </div>
-    <?php 
-    include 'components/footer.php'; 
-    exit; // Hentikan eksekusi script di sini agar form di bawah tidak dirender lagi
-} // AKHIR DARI BLOK IF PREDICT FINAL
+        } else {
 
+            $jsonData = json_encode(
+                $data,
+                JSON_UNESCAPED_UNICODE
+            );
 
-// ==========================================
-// TAMPILAN FORM TAHAP 3 (Akan dirender jika belum submit)
-// ==========================================
+            if (
+                $jsonData === false ||
+                file_put_contents($tmp, $jsonData) === false
+            ) {
+
+                $error = 'Gagal menyiapkan data untuk prediksi.';
+                @unlink($tmp);
+
+            } else {
+
+                $script = __DIR__ . '/predict_manual.py';
+
+                $cmd = 'py '
+                    . escapeshellarg($script)
+                    . ' '
+                    . escapeshellarg($model)
+                    . ' '
+                    . escapeshellarg($tmp)
+                    . ' 2>&1';
+
+                $raw = shell_exec($cmd);
+
+                @unlink($tmp);
+
+                $decoded = json_decode(trim((string) $raw), true);
+
+                if (!is_array($decoded)) {
+
+                    $error = 'Hasil Python tidak dapat dibaca. Periksa konfigurasi Python.';
+
+                } elseif (isset($decoded['error'])) {
+
+                    $error = 'Prediksi gagal: ' . $decoded['error'];
+
+                } elseif (!isset($decoded['prediction'])) {
+
+                    $error = 'Python tidak mengembalikan hasil prediksi.';
+
+                } else {
+
+                    $pred = strtoupper(
+                        trim((string) $decoded['prediction'])
+                    );
+
+                    if (!array_key_exists($pred, $resultInfo)) {
+                        $error = 'Kategori hasil prediksi tidak dikenali.';
+                        $pred = null;
+                    }
+                }
+            }
+        }
+    }
+
+    /* =========================================
+       9. SIMPAN HASIL KE DATABASE
+    ========================================= */
+
+    if (!$error && $pred !== null) {
+
+        require_once __DIR__ . '/config/database.php';
+
+        $stmt = mysqli_prepare(
+            $conn,
+            'INSERT INTO education_history
+            (user_id, features_json, prediction_result, confidence, algorithm)
+            VALUES (?, ?, ?, ?, ?)'
+        );
+
+        if (!$stmt) {
+
+            $error = 'Gagal menyiapkan penyimpanan: '
+                . mysqli_error($conn);
+
+        } else {
+
+            $userId = (int) $_SESSION['user_id'];
+
+            $featuresJson = json_encode(
+                $data,
+                JSON_UNESCAPED_UNICODE
+            );
+
+            $confidence = (float) ($decoded['confidence'] ?? 0);
+
+            mysqli_stmt_bind_param(
+                $stmt,
+                'issds',
+                $userId,
+                $featuresJson,
+                $pred,
+                $confidence,
+                $model
+            );
+
+            if (!mysqli_stmt_execute($stmt)) {
+
+                $error = 'Gagal menyimpan hasil: '
+                    . mysqli_stmt_error($stmt);
+
+                $pred = null;
+            }
+
+            mysqli_stmt_close($stmt);
+        }
+
+        if (!$error) {
+            $_SESSION['prediction_data'] = $data;
+        }
+    }
+}
+
+/* =========================================
+   10. PERSIAPAN TAMPILAN HASIL
+========================================= */
+
+$previous = $_SESSION['prediction_data'];
+
+$confidenceDisplay = null;
+
+if (
+    $pred !== null &&
+    isset($decoded['confidence']) &&
+    is_numeric($decoded['confidence'])
+) {
+
+    $confidenceValue = (float) $decoded['confidence'];
+
+    // Jika confidence berbentuk 0-1, ubah ke 0-100
+    if ($confidenceValue >= 0 && $confidenceValue <= 1) {
+        $confidenceValue *= 100;
+    }
+
+    $confidenceDisplay = number_format($confidenceValue, 2);
+}
+
 include 'components/header.php';
 ?>
 
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
-
 <style>
-    /* CSS & Animasi untuk Form Step 3 */
-    body { 
-        background: linear-gradient(135deg, #e0f2fe 0%, #f0fdf4 50%, #fdf4ff 100%);
-        color: #334155; background-attachment: fixed;
+.prediction-page {
+    max-width: 1100px;
+    margin: 35px auto 70px;
+    padding: 0 22px;
+    color: #e2e8f0;
+}
+
+.prediction-heading {
+    text-align: center;
+    margin-bottom: 25px;
+}
+
+.prediction-heading .eyebrow {
+    display: inline-block;
+    padding: 7px 15px;
+    border-radius: 30px;
+    color: #7dd3fc;
+    background: rgba(56,189,248,.12);
+    border: 1px solid rgba(56,189,248,.25);
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 1.5px;
+    margin-bottom: 15px;
+}
+
+.prediction-heading h1 {
+    color: #f8fafc;
+    font-size: clamp(28px,4vw,40px);
+    font-weight: 800;
+    margin-bottom: 12px;
+}
+
+.prediction-heading p {
+    color: #94a3b8;
+    font-size: 14px;
+    max-width: 650px;
+    margin: auto;
+    line-height: 1.8;
+}
+
+.progress-area {
+    max-width: 550px;
+    margin: 0 auto 30px;
+}
+
+.progress-label {
+    display: flex;
+    justify-content: space-between;
+    color: #94a3b8;
+    font-size: 12px;
+    margin-bottom: 9px;
+}
+
+.progress-track {
+    height: 7px;
+    background: #26364d;
+    border-radius: 20px;
+    overflow: hidden;
+}
+
+.progress-fill {
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(90deg,#38bdf8,#818cf8);
+}
+
+.prediction-card,
+.summary-card {
+    background: #172338;
+    border: 1px solid rgba(125,211,252,.15);
+    border-radius: 22px;
+    padding: 30px;
+    box-shadow: 0 18px 45px rgba(0,0,0,.2);
+}
+
+.section-title {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding-bottom: 15px;
+    margin-bottom: 22px;
+    border-bottom: 1px solid rgba(148,163,184,.15);
+}
+
+.section-icon {
+    width: 42px;
+    height: 42px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 12px;
+    background: rgba(56,189,248,.13);
+    color: #38bdf8;
+    font-size: 18px;
+}
+
+.section-title h3 {
+    font-size: 16px;
+    font-weight: 800;
+    color: #f8fafc;
+    margin: 0;
+}
+
+.section-title p {
+    font-size: 11px;
+    color: #94a3b8;
+    margin: 4px 0 0;
+}
+
+.form-grid {
+    display: grid;
+    grid-template-columns: repeat(2,minmax(0,1fr));
+    gap: 22px;
+}
+
+.form-group label {
+    display: block;
+    color: #cbd5e1;
+    font-size: 12px;
+    font-weight: 700;
+    margin-bottom: 9px;
+}
+
+.form-group input {
+    width: 100%;
+    height: 47px;
+    background: #0f1b2e;
+    border: 1px solid #334155;
+    border-radius: 10px;
+    color: #e2e8f0;
+    padding: 0 13px;
+    font-family: inherit;
+    font-size: 13px;
+    outline: none;
+}
+
+.form-group input:focus {
+    border-color: #38bdf8;
+    box-shadow: 0 0 0 3px rgba(56,189,248,.12);
+}
+
+.form-group small {
+    display: block;
+    color: #64748b;
+    font-size: 10px;
+    line-height: 1.6;
+    margin-top: 7px;
+}
+
+.model-selection {
+    display: grid;
+    grid-template-columns: repeat(3,minmax(0,1fr));
+    gap: 14px;
+}
+
+.model-option {
+    position: relative;
+}
+
+.model-option input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.model-option label {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 17px;
+    min-height: 85px;
+    background: #0f1b2e;
+    border: 1px solid #334155;
+    border-radius: 13px;
+    cursor: pointer;
+    transition: .25s;
+}
+
+.model-option label:hover {
+    border-color: #38bdf8;
+    transform: translateY(-2px);
+}
+
+.model-option input:checked + label {
+    border-color: #38bdf8;
+    background: rgba(14,165,233,.12);
+    box-shadow: 0 0 0 2px rgba(56,189,248,.08);
+}
+
+.model-symbol {
+    width: 42px;
+    height: 42px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    background: rgba(56,189,248,.12);
+    border-radius: 11px;
+    color: #38bdf8;
+    font-size: 19px;
+}
+
+.model-info strong {
+    display: block;
+    color: #f8fafc;
+    font-size: 12px;
+    margin-bottom: 4px;
+}
+
+.model-info small {
+    color: #94a3b8;
+    font-size: 10px;
+}
+
+.form-actions {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 30px;
+}
+
+.btn-back,
+.btn-predict,
+.btn-history {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    gap: 8px;
+    padding: 14px 22px;
+    border-radius: 11px;
+    font-size: 13px;
+    font-weight: 800;
+    text-decoration: none;
+    cursor: pointer;
+    transition: .25s;
+}
+
+.btn-back {
+    color: #cbd5e1;
+    background: #26364d;
+    border: 1px solid #3b4b63;
+}
+
+.btn-predict {
+    color: #0f172a;
+    background: linear-gradient(135deg,#38bdf8,#818cf8);
+    border: none;
+}
+
+.btn-history {
+    color: #e2e8f0;
+    background: #26364d;
+    border: 1px solid #3b4b63;
+}
+
+.btn-back:hover,
+.btn-predict:hover,
+.btn-history:hover {
+    transform: translateY(-2px);
+}
+
+.result-card {
+    padding: 30px;
+    margin-bottom: 25px;
+    border-radius: 18px;
+    border: 1px solid;
+}
+
+.result-card.high {
+    background: rgba(34,197,94,.09);
+    border-color: rgba(74,222,128,.3);
+}
+
+.result-card.middle {
+    background: rgba(234,179,8,.08);
+    border-color: rgba(250,204,21,.3);
+}
+
+.result-card.low {
+    background: rgba(239,68,68,.08);
+    border-color: rgba(248,113,113,.3);
+}
+
+.result-top {
+    display: flex;
+    align-items: center;
+    gap: 17px;
+}
+
+.result-icon {
+    width: 55px;
+    height: 55px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    border-radius: 15px;
+    background: rgba(34,197,94,.15);
+    color: #4ade80;
+    font-size: 25px;
+}
+
+.result-card.middle .result-icon {
+    background: rgba(234,179,8,.15);
+    color: #facc15;
+}
+
+.result-card.low .result-icon {
+    background: rgba(239,68,68,.15);
+    color: #f87171;
+}
+
+.result-status {
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 1px;
+}
+
+.result-card.high .result-status,
+.result-card.high h2 {
+    color: #86efac;
+}
+
+.result-card.middle .result-status,
+.result-card.middle h2 {
+    color: #fde047;
+}
+
+.result-card.low .result-status,
+.result-card.low h2 {
+    color: #fca5a5;
+}
+
+.result-card h2 {
+    font-size: 27px;
+    font-weight: 800;
+    margin: 8px 0;
+}
+
+.result-description {
+    color: #cbd5e1;
+    font-size: 13px;
+    line-height: 1.8;
+    margin: 18px 0 0;
+}
+
+.result-metrics {
+    display: grid;
+    grid-template-columns: repeat(2,minmax(0,1fr));
+    gap: 15px;
+    margin-top: 25px;
+}
+
+.metric-box {
+    padding: 17px;
+    background: rgba(15,23,42,.45);
+    border: 1px solid rgba(148,163,184,.15);
+    border-radius: 13px;
+}
+
+.metric-box span {
+    display: block;
+    color: #94a3b8;
+    font-size: 11px;
+    margin-bottom: 7px;
+}
+
+.metric-box strong {
+    color: #f8fafc;
+    font-size: 16px;
+}
+
+.result-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 25px;
+}
+
+.summary-card {
+    margin-top: 25px;
+}
+
+.summary-heading {
+    margin-bottom: 22px;
+}
+
+.summary-heading h3 {
+    color: #f8fafc;
+    font-size: 17px;
+    font-weight: 800;
+    margin-bottom: 6px;
+}
+
+.summary-heading p {
+    color: #94a3b8;
+    font-size: 12px;
+    margin: 0;
+}
+
+.summary-group {
+    margin-bottom: 24px;
+}
+
+.summary-group:last-child {
+    margin-bottom: 0;
+}
+
+.summary-group h4 {
+    color: #7dd3fc;
+    font-size: 13px;
+    font-weight: 800;
+    margin-bottom: 13px;
+}
+
+.summary-grid {
+    display: grid;
+    grid-template-columns: repeat(2,minmax(0,1fr));
+    gap: 10px;
+}
+
+.summary-item {
+    padding: 13px 15px;
+    background: #0f1b2e;
+    border: 1px solid #26364d;
+    border-radius: 10px;
+}
+
+.summary-item span {
+    display: block;
+    color: #94a3b8;
+    font-size: 10px;
+    margin-bottom: 6px;
+}
+
+.summary-item strong {
+    display: block;
+    color: #e2e8f0;
+    font-size: 12px;
+    overflow-wrap: anywhere;
+}
+
+.error-card {
+    padding: 15px 18px;
+    margin-bottom: 20px;
+    border-radius: 12px;
+    background: rgba(239,68,68,.12);
+    border: 1px solid rgba(248,113,113,.3);
+    color: #fca5a5;
+    font-size: 13px;
+}
+
+@media(max-width:768px) {
+    .model-selection {
+        grid-template-columns: 1fr;
     }
-    
-    @keyframes fadeInSlide {
-        from { opacity: 0; transform: translateY(15px); }
-        to { opacity: 1; transform: translateY(0); }
-    }
-    
-    .zen-wrapper { 
-        min-height: calc(100vh - 96px); margin-top: 96px; display: flex; justify-content: center; align-items: flex-start; padding: 40px 20px;
+}
+
+@media(max-width:600px) {
+    .prediction-card,
+    .summary-card {
+        padding: 22px 17px;
     }
 
-    .glass-card {
-        width: 100%; max-width: 1150px;
-        background: rgba(255, 255, 255, 0.4); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
-        border: 1px solid rgba(255, 255, 255, 0.7); border-radius: 32px; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.08);
-        display: grid; grid-template-columns: 1.1fr 1.3fr;
-        animation: fadeInSlide 0.5s ease-out forwards;
+    .form-grid,
+    .summary-grid,
+    .result-metrics {
+        grid-template-columns: 1fr;
     }
 
-    .glass-left {
-        padding: 50px; background: linear-gradient(180deg, rgba(255,255,255,0.5) 0%, rgba(255,255,255,0.1) 100%);
-        display: flex; flex-direction: column; justify-content: flex-start; border-right: 1px solid rgba(255,255,255,0.5);
-        border-top-left-radius: 32px; border-bottom-left-radius: 32px; position: sticky; top: 110px; height: fit-content;
+    .form-actions {
+        flex-direction: column-reverse;
     }
 
-    .step-badge {
-        display: inline-block; background: rgba(14, 165, 233, 0.15); color: #0ea5e9; padding: 8px 16px; border-radius: 999px;
-        font-size: 12px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; margin-bottom: 24px; width: fit-content;
-        border: 1px solid rgba(14, 165, 233, 0.3);
+    .btn-back,
+    .btn-predict {
+        width: 100%;
     }
 
-    .zen-title { font-family: 'Instrument Serif', Georgia, serif; font-size: 50px; line-height: 1.1; color: #0f172a; margin-bottom: 20px; }
-    .zen-title em { color: #0ea5e9; font-style: italic; }
-    .zen-subtitle { color: #64748b; font-size: 1.05rem; line-height: 1.6; font-weight: 400; margin-bottom: 30px; }
-
-    .mind-illustration {
-        width: 100%; height: 220px; object-fit: cover; border-radius: 20px; box-shadow: 0 10px 25px rgba(14, 165, 233, 0.15);
-        border: 4px solid rgba(255, 255, 255, 0.6); transition: transform 0.4s ease;
-    }
-    .mind-illustration:hover { transform: translateY(-5px) scale(1.02); }
-
-    .glass-right {
-        padding: 50px 60px; background: rgba(255, 255, 255, 0.6); border-top-right-radius: 32px; border-bottom-right-radius: 32px;
+    .result-card {
+        padding: 22px 17px;
     }
 
-    .progress-tracker { display: flex; gap: 8px; margin-bottom: 40px; justify-content: center; }
-    .tracker-dot { height: 6px; flex: 1; border-radius: 999px; background: rgba(14, 165, 233, 0.2); }
-    .tracker-dot.completed { background: #38bdf8; }
-    .tracker-dot.active { background: #0ea5e9; }
-
-    .form-section-title {
-        font-size: 0.85rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1.5px; color: #0ea5e9;
-        margin-bottom: 20px; display: flex; align-items: center; gap: 10px;
+    .result-card h2 {
+        font-size: 22px;
     }
-    .form-section-title i { font-size: 1.2rem; background: rgba(14, 165, 233, 0.1); padding: 8px; border-radius: 10px; }
-    .form-section-title::after { content: ''; flex: 1; height: 2px; background: rgba(14, 165, 233, 0.15); border-radius: 2px; }
-
-    .form-label-zen { display: flex; align-items: center; gap: 8px; font-size: 0.85rem; font-weight: 600; color: #475569; margin-bottom: 8px; }
-    .form-label-zen i { color: #94a3b8; }
-
-    .input-zen {
-        width: 100%; padding: 14px 18px; background: rgba(255, 255, 255, 0.8); border: 2px solid transparent; border-radius: 14px;
-        color: #1e293b; font-size: 1rem; margin-bottom: 24px; transition: all 0.3s ease; box-shadow: inset 0 2px 4px rgba(0,0,0,0.02);
-    }
-    .input-zen:focus { outline: none; background: #ffffff; border-color: #38bdf8; box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.15); }
-
-    select.input-zen {
-        appearance: none; background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e");
-        background-repeat: no-repeat; background-position: right 1rem center; background-size: 1em;
-    }
-
-    .button-group-zen { display: flex; gap: 16px; margin-top: 20px; }
-    
-    .btn-back-zen {
-        flex: 1; padding: 16px; background: rgba(255, 255, 255, 0.6); color: #475569; border: 2px solid #cbd5e1; border-radius: 14px;
-        font-weight: 600; text-align: center; text-decoration: none; transition: all 0.3s ease; display: flex; justify-content: center; align-items: center; gap: 8px;
-    }
-    .btn-back-zen:hover { background: #ffffff; border-color: #94a3b8; color: #1e293b; }
-
-    .btn-next-zen {
-        flex: 1.5; padding: 16px; background: #0f172a; color: #ffffff; border: none; border-radius: 14px; font-weight: 600;
-        cursor: pointer; transition: all 0.3s ease; display: flex; justify-content: center; align-items: center; gap: 8px;
-    }
-    .btn-next-zen:hover { background: #0ea5e9; transform: translateY(-2px); box-shadow: 0 10px 20px rgba(14, 165, 233, 0.25); }
-
-    .custom-navbar { z-index: 99999 !important; }
-
-    @media (max-width: 991px) {
-        .zen-wrapper { margin-top: 80px; padding: 20px; }
-        .glass-card { grid-template-columns: 1fr; border-radius: 24px; }
-        .glass-left { padding: 40px 30px; position: relative; top: 0; border-right: none; border-radius: 24px 24px 0 0; text-align: center; align-items: center;}
-        .zen-title { font-size: 42px; }
-        .mind-illustration { height: 180px; }
-        .glass-right { padding: 40px 30px; border-radius: 0 0 24px 24px; }
-        .form-section-title::after { display: none; }
-        .button-group-zen { flex-direction: column; }
-    }
+}
 </style>
 
-<div class="zen-wrapper">
-    <div class="glass-card">
-        
-        <aside class="glass-left">
-            <div class="step-badge">Step 3 of 3</div>
-            
-            <h1 class="zen-title">
-                Kondisi<br>
-                <em>psikologis</em><br>
-                gamer
-            </h1>
-            <p class="zen-subtitle">
-                Tahap terakhir sebelum sistem AI melakukan analisis risiko gaming berdasarkan pola perilaku, kebiasaan, dan kondisi mental Anda.
+<main class="prediction-page">
+
+    <div class="prediction-heading">
+
+        <span class="eyebrow">
+            <i class="bi bi-cpu me-1"></i>
+            MACHINE LEARNING SYSTEM
+        </span>
+
+        <h1>Aktivitas Pembelajaran</h1>
+
+        <p>
+            Masukkan data aktivitas siswa selama proses pembelajaran,
+            kemudian pilih algoritma Machine Learning untuk
+            mendapatkan prediksi hasil belajar.
+        </p>
+
+    </div>
+
+    <div class="progress-area">
+
+        <div class="progress-label">
+            <span>Step 3 of 3</span>
+            <span>100% Completed</span>
+        </div>
+
+        <div class="progress-track">
+            <div class="progress-fill"></div>
+        </div>
+
+    </div>
+
+    <?php if ($error): ?>
+
+        <div class="error-card">
+            <i class="bi bi-exclamation-circle-fill me-2"></i>
+
+            <?= htmlspecialchars(
+                $error,
+                ENT_QUOTES,
+                'UTF-8'
+            ) ?>
+        </div>
+
+    <?php endif; ?>
+
+
+    <?php if ($pred !== null && !$error): ?>
+
+        <?php $result = $resultInfo[$pred]; ?>
+
+        <!-- HASIL PREDIKSI -->
+
+        <section class="result-card <?= $result['class'] ?>">
+
+            <div class="result-top">
+
+                <div class="result-icon">
+                    <i class="bi bi-check-circle-fill"></i>
+                </div>
+
+                <div>
+
+                    <span class="result-status">
+                        PREDICTION COMPLETED
+                    </span>
+
+                    <h2>
+                        <?= htmlspecialchars($result['name']) ?>
+                        (<?= htmlspecialchars($result['translation']) ?>)
+                    </h2>
+
+                    <p style="margin:0;color:#cbd5e1;font-size:12px;">
+                        Kode kelas prediksi:
+                        <strong>
+                            <?= htmlspecialchars($pred) ?>
+                        </strong>
+                    </p>
+
+                </div>
+
+            </div>
+
+            <p class="result-description">
+                <?= htmlspecialchars($result['description']) ?>
             </p>
 
-            <img src="https://images.unsplash.com/photo-1499209974431-9dddcece7f88?q=80&w=800&auto=format&fit=crop" 
-                 alt="Calm Mind Psychology" 
-                 class="mind-illustration">
-        </aside>
+            <div class="result-metrics">
 
-        <main class="glass-right">
-            
-            <div class="progress-tracker">
-                <div class="tracker-dot completed"></div> <div class="tracker-dot completed"></div> <div class="tracker-dot active"></div>    </div>
+                <div class="metric-box">
 
-            <form method="POST">
-                
-                <div class="form-section-title">
-                    <i class="bi bi-brain"></i> Psychological Assessment
+                    <span>
+                        <i class="bi bi-bullseye me-1"></i>
+                        Confidence
+                    </span>
+
+                    <strong>
+                        <?= $confidenceDisplay !== null
+                            ? htmlspecialchars($confidenceDisplay) . '%'
+                            : 'Tidak tersedia' ?>
+                    </strong>
+
                 </div>
 
-                <div class="row">
-                    <div class="col-md-6">
-                        <label class="form-label-zen"><i class="bi bi-puzzle"></i> Loss Of Other Interests</label>
-                        <select name="loss_of_other_interests" class="input-zen" required>
-                            <option value="" disabled selected>Pilih...</option>
-                            <option value="False">No</option>
-                            <option value="True">Yes</option>
-                        </select>
-                    </div>
-                    <div class="col-md-6">
-                        <label class="form-label-zen"><i class="bi bi-exclamation-triangle"></i> Continued Despite Problems</label>
-                        <select name="continued_despite_problems" class="input-zen" required>
-                            <option value="" disabled selected>Pilih...</option>
-                            <option value="False">No</option>
-                            <option value="True">Yes</option>
-                        </select>
-                    </div>
+                <div class="metric-box">
 
-                    <div class="col-md-6">
-                        <label class="form-label-zen"><i class="bi bi-emoji-smile"></i> Mood State</label>
-                        <select name="mood_state" class="input-zen" required>
-                            <option value="" disabled selected>Pilih...</option>
-                            <option value="Happy">Happy</option>
-                            <option value="Neutral">Neutral</option>
-                            <option value="Sad">Sad</option>
-                            <option value="Anxious">Anxious</option>
-                        </select>
-                    </div>
-                    <div class="col-md-6">
-                        <label class="form-label-zen"><i class="bi bi-activity"></i> Mood Swing Frequency</label>
-                        <select name="mood_swing_frequency" class="input-zen" required>
-                            <option value="" disabled selected>Pilih...</option>
-                            <option value="Never">Never</option>
-                            <option value="Sometimes">Sometimes</option>
-                            <option value="Often">Often</option>
-                        </select>
-                    </div>
+                    <span>
+                        <i class="bi bi-cpu me-1"></i>
+                        Algoritma yang Digunakan
+                    </span>
 
-                    <div class="col-md-12">
-                        <label class="form-label-zen"><i class="bi bi-thermometer-half"></i> Withdrawal Symptoms Score</label>
-                        <input type="number" name="withdrawal_symptoms" class="input-zen" placeholder="Skala 1-10 (Contoh: 5)" required>
-                    </div>
+                    <strong>
+                        <?= htmlspecialchars($models[$model]['name']) ?>
+                    </strong>
+
                 </div>
 
-                <div class="form-section-title mt-2">
-                    <i class="bi bi-cpu"></i> Prediction Setup
-                </div>
+            </div>
 
-                <div class="row">
-                    <div class="col-12">
-                        <label class="form-label-zen"><i class="bi bi-diagram-3"></i> Machine Learning Algorithm</label>
-                        <select name="algorithm" class="input-zen" required>
-                            <option value="" disabled selected>Pilih Algoritma Model...</option>
-                            <option value="DT">Decision Tree</option>
-                            <option value="SVM">Support Vector Machine</option>
-                            <option value="KNN">K-Nearest Neighbor</option>
-                        </select>
-                    </div>
-                </div>
+            <div class="result-actions">
 
-                <div class="button-group-zen">
-                    <a href="predict_manual_2.php" class="btn-back-zen">
-                        <i class="bi bi-arrow-left"></i> Kembali
-                    </a>
-                    <button type="submit" name="predict_final" class="btn-next-zen">
-                        Prediction <i class="bi bi-magic fs-5"></i>
+                <a href="history.php" class="btn-history">
+                    <i class="bi bi-clock-history"></i>
+                    Lihat Riwayat Prediksi
+                </a>
+
+                <form method="POST" style="margin:0;">
+
+                    <button
+                        type="submit"
+                        name="new_prediction"
+                        value="1"
+                        class="btn-predict">
+
+                        <i class="bi bi-plus-circle"></i>
+                        Buat Prediksi Baru
+
                     </button>
+
+                </form>
+
+            </div>
+
+        </section>
+
+
+        <!-- RINGKASAN SELURUH DATA -->
+
+        <section class="summary-card">
+
+            <div class="summary-heading">
+
+                <h3>
+                    <i class="bi bi-clipboard-data me-2"></i>
+                    Ringkasan Data Prediksi
+                </h3>
+
+                <p>
+                    Berikut merupakan seluruh data yang digunakan
+                    dalam proses prediksi hasil belajar siswa.
+                </p>
+
+            </div>
+
+            <?php foreach ($summaryGroups as $groupName => $fields): ?>
+
+                <div class="summary-group">
+
+                    <h4>
+                        <i class="bi bi-folder2-open me-2"></i>
+                        <?= htmlspecialchars($groupName) ?>
+                    </h4>
+
+                    <div class="summary-grid">
+
+                        <?php foreach ($fields as $key => $label): ?>
+
+                            <div class="summary-item">
+
+                                <span>
+                                    <?= htmlspecialchars($label) ?>
+                                </span>
+
+                                <strong>
+                                    <?= htmlspecialchars(
+                                        displayFeatureValue(
+                                            $previous[$key] ?? '-',
+                                            $key
+                                        ),
+                                        ENT_QUOTES,
+                                        'UTF-8'
+                                    ) ?>
+                                </strong>
+
+                            </div>
+
+                        <?php endforeach; ?>
+
+                    </div>
+
                 </div>
-            </form>
-        </main>
-    </div>
-</div>
+
+            <?php endforeach; ?>
+
+        </section>
+
+
+    <?php else: ?>
+
+        <!-- FORM AKTIVITAS PEMBELAJARAN -->
+
+        <form method="POST" class="prediction-card">
+
+            <div class="section-title">
+
+                <div class="section-icon">
+                    <i class="bi bi-graph-up-arrow"></i>
+                </div>
+
+                <div>
+                    <h3>Aktivitas Pembelajaran</h3>
+                    <p>Data aktivitas siswa selama proses belajar</p>
+                </div>
+
+            </div>
+
+            <div class="form-grid">
+
+                <?php foreach ($numericFields as $key => $range): ?>
+
+                    <div class="form-group">
+
+                        <label>
+                            <?= htmlspecialchars($labels[$key]) ?>
+                        </label>
+
+                        <input
+                            type="number"
+                            name="<?= htmlspecialchars($key) ?>"
+                            min="<?= $range['min'] ?>"
+                            max="<?= $range['max'] ?>"
+                            value="<?= htmlspecialchars(
+                                (string)(
+                                    $_POST[$key]
+                                    ?? $previous[$key]
+                                    ?? $range['min']
+                                )
+                            ) ?>"
+                            required>
+
+                        <small>
+                            <?= htmlspecialchars($descriptions[$key]) ?>
+
+                            Rentang nilai:
+                            <?= $range['min'] ?>–<?= $range['max'] ?>.
+                        </small>
+
+                    </div>
+
+                <?php endforeach; ?>
+
+            </div>
+
+
+            <div class="section-title mt-5">
+
+                <div class="section-icon">
+                    <i class="bi bi-cpu"></i>
+                </div>
+
+                <div>
+                    <h3>Pilih Model Prediksi</h3>
+                    <p>Tentukan algoritma yang akan digunakan</p>
+                </div>
+
+            </div>
+
+
+            <div class="model-selection">
+
+                <?php foreach ($models as $key => $info): ?>
+
+                    <div class="model-option">
+
+                        <input
+                            type="radio"
+                            name="model"
+                            id="model_<?= $key ?>"
+                            value="<?= $key ?>"
+                            <?= (
+                                ($_POST['model'] ?? 'DT') === $key
+                            ) ? 'checked' : '' ?>>
+
+                        <label for="model_<?= $key ?>">
+
+                            <div class="model-symbol">
+                                <i class="bi <?= $info['icon'] ?>"></i>
+                            </div>
+
+                            <div class="model-info">
+
+                                <strong>
+                                    <?= htmlspecialchars($info['name']) ?>
+                                </strong>
+
+                                <small>
+                                    <?= htmlspecialchars($info['description']) ?>
+                                </small>
+
+                            </div>
+
+                        </label>
+
+                    </div>
+
+                <?php endforeach; ?>
+
+            </div>
+
+
+            <div class="form-actions">
+
+                <a
+                    href="predict_manual_2.php"
+                    class="btn-back">
+
+                    <i class="bi bi-arrow-left"></i>
+                    Kembali
+
+                </a>
+
+                <button
+                    type="submit"
+                    class="btn-predict">
+
+                    <i class="bi bi-magic"></i>
+                    Prediksi Hasil Belajar
+
+                </button>
+
+            </div>
+
+        </form>
+
+    <?php endif; ?>
+
+</main>
 
 <?php include 'components/footer.php'; ?>

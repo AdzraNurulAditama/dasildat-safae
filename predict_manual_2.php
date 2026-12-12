@@ -1,448 +1,357 @@
+
 <?php
-session_start(); // Cukup dipanggil 1 kali saja
+session_start();
 
-// Cek login
-if(!isset($_SESSION['user_id'])){
-    header("Location: login.php?message=Fitur prediksi hanya dapat diakses oleh pengguna yang telah login.");
+if (!isset($_SESSION['user_id'])) {
+    header('Location: login.php');
     exit;
 }
 
-// Cek apakah data dari Step 1 sudah ada (Ganti step1_data jadi prediction_data)
-if(!isset($_SESSION['prediction_data'])) {
-    header("Location: predict_manual.php");
-    exit;
+if (isset($_GET['new'])) {
+    unset($_SESSION['prediction_data']);
 }
 
-// Tangkap data dari Step 2 jika tombol Submit ditekan
-if(isset($_POST['next_2'])) {
-    // Simpan data step 2 gabung ke session yang sama
-    $_SESSION['prediction_data']['sleep_hours'] = $_POST['sleep_hours'];
-    $_SESSION['prediction_data']['sleep_quality'] = $_POST['sleep_quality'];
-    $_SESSION['prediction_data']['sleep_disruption_frequency'] = $_POST['sleep_disruption_frequency'];
-    $_SESSION['prediction_data']['academic_work_performance'] = $_POST['academic_work_performance'];
-    $_SESSION['prediction_data']['grades_gpa'] = $_POST['grades_gpa'];
-    $_SESSION['prediction_data']['work_productivity_score'] = $_POST['work_productivity_score'];
-    $_SESSION['prediction_data']['monthly_game_spending_usd'] = $_POST['monthly_game_spending_usd'];
-    $_SESSION['prediction_data']['exercise_hours_weekly'] = $_POST['exercise_hours_weekly'];
-    $_SESSION['prediction_data']['eye_strain'] = $_POST['eye_strain'];
-    $_SESSION['prediction_data']['back_neck_pain'] = $_POST['back_neck_pain'];
-    $_SESSION['prediction_data']['weight_change_kg'] = $_POST['weight_change_kg'];
-    $_SESSION['prediction_data']['social_isolation_score'] = $_POST['social_isolation_score'];
-    $_SESSION['prediction_data']['face_to_face_social_hours_weekly'] = $_POST['face_to_face_social_hours_weekly'];
-
-    // Lanjut ke halaman 3 (Ganti nama filenya sesuai dengan file step 3 kamu)
-    header("Location: predict_manual_3.php");
+if (!isset($_SESSION['prediction_data'])) {
+    header('Location: predict_manual.php');
     exit;
 }
 
 include 'components/header.php';
+
+$fields = [
+    'Topic' => [
+        'Arabic', 'Biology', 'Chemistry', 'English',
+        'French', 'Geology', 'History', 'IT',
+        'Math', 'Quran', 'Science', 'Spanish'
+    ],
+    'Semester' => ['F', 'S'],
+    'Relation' => ['Father', 'Mum'],
+    'ParentAnsweringSurvey' => ['Yes', 'No'],
+    'ParentschoolSatisfaction' => ['Good', 'Bad'],
+    'StudentAbsenceDays' => ['Under-7', 'Above-7']
+];
+
+$labels = [
+    'Topic' => 'Mata Pelajaran',
+    'Semester' => 'Semester',
+    'Relation' => 'Hubungan Orang Tua',
+    'ParentAnsweringSurvey' => 'Orang Tua Mengisi Survei',
+    'ParentschoolSatisfaction' => 'Kepuasan Orang Tua terhadap Sekolah',
+    'StudentAbsenceDays' => 'Jumlah Hari Ketidakhadiran'
+];
+
+$error = null;
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $data = [];
+
+    foreach ($fields as $key => $options) {
+        $value = $_POST[$key] ?? '';
+
+        if (!in_array($value, $options, true)) {
+            $error = 'Pilihan ' . $labels[$key] . ' tidak valid.';
+            break;
+        }
+
+        $data[$key] = $value;
+    }
+
+    if (!$error) {
+        $_SESSION['prediction_data'] = array_merge(
+            $_SESSION['prediction_data'],
+            $data
+        );
+
+        header('Location: predict_manual_3.php');
+        exit;
+    }
+}
+
+$previous = $_SESSION['prediction_data'];
 ?>
 
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
-
 <style>
-    /* 1. Serene Gradient Background */
-    body { 
-        background: linear-gradient(135deg, #e0f2fe 0%, #f0fdf4 50%, #fdf4ff 100%);
-        color: #334155; 
-        background-attachment: fixed;
-    }
-    
-    /* 2. Main Wrapper - FIX: Ubah align-items ke flex-start agar bisa di-scroll natural */
-    .zen-wrapper { 
-        min-height: calc(100vh - 96px); 
-        margin-top: 96px;
-        display: flex;
-        justify-content: center;
-        align-items: flex-start; /* Diubah dari center ke flex-start */
-        padding: 40px 20px;
-    }
-
-    /* 3. Glassmorphism Card Container */
-    .glass-card {
-        width: 100%;
-        max-width: 1150px;
-        background: rgba(255, 255, 255, 0.4);
-        backdrop-filter: blur(20px);
-        -webkit-backdrop-filter: blur(20px);
-        border: 1px solid rgba(255, 255, 255, 0.7);
-        border-radius: 32px;
-        box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.08);
-        display: grid;
-        grid-template-columns: 1.1fr 1.3fr;
-        /* Hapus overflow: hidden agar isi tidak terpotong */
-    }
-
-    /* 4. Left Panel (Typography, Image & Vibe) */
-    .glass-left {
-        padding: 50px;
-        background: linear-gradient(180deg, rgba(255,255,255,0.5) 0%, rgba(255,255,255,0.1) 100%);
-        display: flex;
-        flex-direction: column;
-        justify-content: flex-start; /* Agar text tetap di atas mengikuti scroll */
-        border-right: 1px solid rgba(255,255,255,0.5);
-        border-top-left-radius: 32px;
-        border-bottom-left-radius: 32px;
-        position: sticky; /* Membuat panel kiri menempel saat kanan di-scroll */
-        top: 110px;
-        height: fit-content;
-    }
-
-    .step-badge {
-        display: inline-block;
-        background: rgba(14, 165, 233, 0.15);
-        color: #0ea5e9;
-        padding: 8px 16px;
-        border-radius: 999px;
-        font-size: 12px;
-        font-weight: 700;
-        letter-spacing: 2px;
-        text-transform: uppercase;
-        margin-bottom: 24px;
-        width: fit-content;
-        border: 1px solid rgba(14, 165, 233, 0.3);
-    }
-
-    .zen-title {
-        font-family: 'Instrument Serif', Georgia, serif;
-        font-size: 50px;
-        line-height: 1.1;
-        color: #0f172a;
-        margin-bottom: 20px;
-    }
-
-    .zen-title em {
-        color: #0ea5e9;
-        font-style: italic;
-    }
-
-    .zen-subtitle {
-        color: #64748b;
-        font-size: 1.05rem;
-        line-height: 1.6;
-        font-weight: 400;
-        margin-bottom: 30px;
-    }
-
-    /* Styling Gambar Ilustrasi */
-    .lifestyle-illustration {
-        width: 100%;
-        height: 220px;
-        object-fit: cover;
-        border-radius: 20px;
-        box-shadow: 0 10px 25px rgba(14, 165, 233, 0.15);
-        border: 4px solid rgba(255, 255, 255, 0.6);
-        transition: transform 0.4s ease;
-    }
-
-    .lifestyle-illustration:hover {
-        transform: translateY(-5px) scale(1.02);
-    }
-
-    /* 5. Right Panel (Form Layout) */
-    .glass-right {
-        padding: 50px 60px;
-        background: rgba(255, 255, 255, 0.6);
-        border-top-right-radius: 32px;
-        border-bottom-right-radius: 32px;
-    }
-
-    /* Progress Dots Tracker */
-    .progress-tracker {
-        display: flex;
-        gap: 8px;
-        margin-bottom: 30px;
-        justify-content: center;
-    }
-    .tracker-dot {
-        height: 6px;
-        flex: 1;
-        border-radius: 999px;
-        background: rgba(14, 165, 233, 0.2);
-    }
-    .tracker-dot.active {
-        background: #0ea5e9;
-    }
-    .tracker-dot.completed {
-        background: #38bdf8;
-    }
-
-    .form-section-title {
-        font-size: 0.85rem;
-        font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: 1.5px;
-        color: #0ea5e9;
-        margin-bottom: 20px;
-        margin-top: 30px;
-        display: flex;
-        align-items: center;
-        gap: 10px;
-    }
-    .form-section-title:first-of-type { margin-top: 0; }
-
-    .form-section-title i {
-        font-size: 1.2rem;
-        background: rgba(14, 165, 233, 0.1);
-        padding: 8px;
-        border-radius: 10px;
-    }
-
-    .form-section-title::after {
-        content: '';
-        flex: 1;
-        height: 2px;
-        background: rgba(14, 165, 233, 0.15);
-        border-radius: 2px;
-    }
-
-    .form-label-zen {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        font-size: 0.85rem;
-        font-weight: 600;
-        color: #475569;
-        margin-bottom: 8px;
-    }
-    .form-label-zen i { color: #94a3b8; }
-
-    /* Input Fields */
-    .input-zen {
-        width: 100%;
-        padding: 14px 18px;
-        background: rgba(255, 255, 255, 0.8);
-        border: 2px solid transparent;
-        border-radius: 14px;
-        color: #1e293b;
-        font-size: 1rem;
-        margin-bottom: 20px;
-        transition: all 0.3s ease;
-        box-shadow: inset 0 2px 4px rgba(0,0,0,0.02);
-    }
-
-    .input-zen::placeholder { color: #94a3b8; }
-
-    .input-zen:focus {
-        outline: none;
-        background: #ffffff;
-        border-color: #38bdf8;
-        box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.15);
-    }
-
-    select.input-zen {
-        appearance: none;
-        background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e");
-        background-repeat: no-repeat;
-        background-position: right 1rem center;
-        background-size: 1em;
-    }
-
-    /* Buttons */
-    .button-group-zen {
-        display: flex;
-        gap: 16px;
-        margin-top: 30px;
-    }
-
-    .btn-back-zen {
-        flex: 1;
-        padding: 16px;
-        background: rgba(255, 255, 255, 0.6);
-        color: #475569;
-        border: 2px solid #cbd5e1;
-        border-radius: 14px;
-        font-weight: 600;
-        text-align: center;
-        text-decoration: none;
-        transition: all 0.3s ease;
-        display: flex;
-        justify-content: center;
-        align-items: center;
-        gap: 8px;
-    }
-    .btn-back-zen:hover {
-        background: #ffffff;
-        border-color: #94a3b8;
-        color: #1e293b;
-    }
-
-    .btn-next-zen {
-        flex: 1.5;
-        padding: 16px;
-        background: #0f172a; 
-        color: #ffffff;
-        border: none;
-        border-radius: 14px;
-        font-weight: 600;
-        cursor: pointer;
-        transition: all 0.3s ease;
-        display: flex;
-        justify-content: center;
-        align-items: center;
-        gap: 8px;
-    }
-    .btn-next-zen:hover {
-        background: #0ea5e9;
-        transform: translateY(-2px);
-        box-shadow: 0 10px 20px rgba(14, 165, 233, 0.25);
-    }
-
-    .custom-navbar { z-index: 99999 !important; }
-
-    /* Responsive */
-    @media (max-width: 991px) {
-        .zen-wrapper { margin-top: 80px; padding: 20px; }
-        .glass-card { grid-template-columns: 1fr; border-radius: 24px; }
-        .glass-left { padding: 40px 30px; position: relative; top: 0; border-right: none; border-radius: 24px 24px 0 0; }
-        .zen-title { font-size: 42px; }
-        .lifestyle-illustration { height: 180px; }
-        .glass-right { padding: 40px 30px; border-radius: 0 0 24px 24px; }
-        .form-section-title::after { display: none; }
-        .button-group-zen { flex-direction: column; }
-    }
+.prediction-page {
+    max-width: 1100px;
+    margin: 35px auto 70px;
+    padding: 0 22px;
+    color: #e2e8f0;
+}
+.prediction-heading {
+    text-align: center;
+    margin-bottom: 25px;
+}
+.prediction-heading .eyebrow {
+    display: inline-block;
+    padding: 7px 15px;
+    border-radius: 30px;
+    color: #7dd3fc;
+    background: rgba(56,189,248,.12);
+    border: 1px solid rgba(56,189,248,.25);
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 1.5px;
+    margin-bottom: 15px;
+}
+.prediction-heading h1 {
+    color: #f8fafc;
+    font-size: clamp(28px,4vw,40px);
+    font-weight: 800;
+    margin-bottom: 12px;
+}
+.prediction-heading p {
+    color: #94a3b8;
+    font-size: 14px;
+    max-width: 650px;
+    margin: auto;
+    line-height: 1.8;
+}
+.progress-area {
+    max-width: 550px;
+    margin: 0 auto 30px;
+}
+.progress-label {
+    display: flex;
+    justify-content: space-between;
+    color: #94a3b8;
+    font-size: 12px;
+    margin-bottom: 9px;
+}
+.progress-track {
+    height: 7px;
+    background: #26364d;
+    border-radius: 20px;
+    overflow: hidden;
+}
+.progress-fill {
+    width: 66.66%;
+    height: 100%;
+    background: linear-gradient(90deg,#38bdf8,#818cf8);
+    border-radius: 20px;
+}
+.prediction-card {
+    background: #172338;
+    border: 1px solid rgba(125,211,252,.15);
+    border-radius: 22px;
+    padding: 30px;
+    box-shadow: 0 18px 45px rgba(0,0,0,.2);
+}
+.section-title {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding-bottom: 15px;
+    margin-bottom: 22px;
+    border-bottom: 1px solid rgba(148,163,184,.15);
+}
+.section-icon {
+    width: 42px;
+    height: 42px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 12px;
+    background: rgba(56,189,248,.13);
+    color: #38bdf8;
+    font-size: 18px;
+}
+.section-title h3 {
+    font-size: 16px;
+    font-weight: 800;
+    color: #f8fafc;
+    margin: 0;
+}
+.section-title p {
+    font-size: 11px;
+    color: #94a3b8;
+    margin: 4px 0 0;
+}
+.form-grid {
+    display: grid;
+    grid-template-columns: repeat(2,minmax(0,1fr));
+    gap: 22px;
+}
+.form-group label {
+    display: block;
+    color: #cbd5e1;
+    font-size: 12px;
+    font-weight: 700;
+    margin-bottom: 9px;
+}
+.form-group select {
+    width: 100%;
+    height: 47px;
+    background: #0f1b2e;
+    border: 1px solid #334155;
+    border-radius: 10px;
+    color: #e2e8f0;
+    padding: 0 13px;
+    font-family: inherit;
+    font-size: 13px;
+    outline: none;
+}
+.form-group select:focus {
+    border-color: #38bdf8;
+    box-shadow: 0 0 0 3px rgba(56,189,248,.12);
+}
+.form-group select option {
+    background: #172338;
+}
+.form-actions {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 30px;
+}
+.btn-back,.btn-next {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    gap: 8px;
+    padding: 14px 22px;
+    border-radius: 11px;
+    font-size: 13px;
+    font-weight: 800;
+    text-decoration: none;
+    cursor: pointer;
+    transition: .25s;
+}
+.btn-back {
+    color: #cbd5e1;
+    background: #26364d;
+    border: 1px solid #3b4b63;
+}
+.btn-next {
+    color: #0f172a;
+    background: linear-gradient(135deg,#38bdf8,#818cf8);
+    border: none;
+}
+.btn-back:hover,.btn-next:hover {
+    transform: translateY(-2px);
+}
+.error-card {
+    padding: 15px 18px;
+    margin-bottom: 20px;
+    border-radius: 12px;
+    background: rgba(239,68,68,.12);
+    border: 1px solid rgba(248,113,113,.3);
+    color: #fca5a5;
+    font-size: 13px;
+}
+@media(max-width:600px) {
+    .prediction-card { padding: 22px 17px; }
+    .form-grid { grid-template-columns: 1fr; }
+    .form-actions { flex-direction: column-reverse; }
+    .btn-back,.btn-next { width: 100%; }
+}
 </style>
 
-<div class="zen-wrapper">
-    <div class="glass-card">
-        
-        <aside class="glass-left">
-            <div class="step-badge">Step 2 of 3</div>
-            
-            <h1 class="zen-title">
-                Kondisi<br>
-                <em>fisik</em><br>
-                & gaya hidup
-            </h1>
-            <p class="zen-subtitle">
-                Informasi ini membantu sistem memahami dampak aktivitas bermain game terhadap kualitas tidur, aktivitas sosial, dan kebugaran tubuhmu.
-            </p>
-            
-            <img src="https://images.unsplash.com/photo-1544367567-0f2fcb009e0b?q=80&w=800&auto=format&fit=crop" 
-                 alt="Healthy Lifestyle Aesthetics" 
-                 class="lifestyle-illustration">
-        </aside>
+<main class="prediction-page">
 
-        <main class="glass-right">
-            
-            <div class="progress-tracker">
-                <div class="tracker-dot completed"></div> <div class="tracker-dot active"></div>    <div class="tracker-dot"></div>           </div>
+    <div class="prediction-heading">
+        <span class="eyebrow">
+            <i class="bi bi-cpu me-1"></i>
+            MACHINE LEARNING SYSTEM
+        </span>
 
-            <form method="POST">
+        <h1>Informasi Akademik</h1>
 
-                <div class="form-section-title">
-                    <i class="bi bi-moon-stars"></i> Tidur & Istirahat
-                </div>
-                <div class="row">
-                    <div class="col-md-4">
-                        <label class="form-label-zen"><i class="bi bi-clock-history"></i> Sleep Hours</label>
-                        <input type="number" step="0.01" name="sleep_hours" class="input-zen" placeholder="Contoh: 7.5" required>
-                    </div>
-                    <div class="col-md-4">
-                        <label class="form-label-zen"><i class="bi bi-star-half"></i> Sleep Quality</label>
-                        <select name="sleep_quality" class="input-zen" required>
-                            <option value="" disabled selected>Pilih...</option>
-                            <option value="Very Poor">Very Poor</option>
-                            <option value="Poor">Poor</option>
-                            <option value="Fair">Fair</option>
-                            <option value="Good">Good</option>
-                        </select>
-                    </div>
-                    <div class="col-md-4">
-                        <label class="form-label-zen"><i class="bi bi-bell-slash"></i> Disruption</label>
-                        <select name="sleep_disruption_frequency" class="input-zen" required>
-                            <option value="" disabled selected>Pilih...</option>
-                            <option value="Never">Never</option>
-                            <option value="Sometimes">Sometimes</option>
-                            <option value="Frequently">Frequently</option>
-                        </select>
-                    </div>
-                </div>
-
-                <div class="form-section-title">
-                    <i class="bi bi-briefcase"></i> Akademik & Produktivitas
-                </div>
-                <div class="row">
-                    <div class="col-md-4">
-                        <label class="form-label-zen"><i class="bi bi-award"></i> Performance</label>
-                        <select name="academic_work_performance" class="input-zen" required>
-                            <option value="" disabled selected>Pilih...</option>
-                            <option value="Excellent">Excellent</option>
-                            <option value="Average">Average</option>
-                            <option value="Poor">Poor</option>
-                        </select>
-                    </div>
-                    <div class="col-md-4">
-                        <label class="form-label-zen"><i class="bi bi-book"></i> Grades GPA</label>
-                        <input type="number" step="0.01" name="grades_gpa" class="input-zen" placeholder="Contoh: 3.85" required>
-                    </div>
-                    <div class="col-md-4">
-                        <label class="form-label-zen"><i class="bi bi-graph-up-arrow"></i> Prod. Score</label>
-                        <input type="number" name="work_productivity_score" class="input-zen" placeholder="Skala 1-10" required>
-                    </div>
-                </div>
-
-                <div class="form-section-title">
-                    <i class="bi bi-heart-pulse"></i> Fisik & Finansial
-                </div>
-                <div class="row">
-                    <div class="col-md-6">
-                        <label class="form-label-zen"><i class="bi bi-bicycle"></i> Exercise Hours Weekly</label>
-                        <input type="number" step="0.1" name="exercise_hours_weekly" class="input-zen" placeholder="Contoh: 3" required>
-                    </div>
-                    <div class="col-md-6">
-                        <label class="form-label-zen"><i class="bi bi-wallet2"></i> Monthly Game Spend ($)</label>
-                        <input type="number" step="0.01" name="monthly_game_spending_usd" class="input-zen" placeholder="Contoh: 25.50" required>
-                    </div>
-                    <div class="col-md-4">
-                        <label class="form-label-zen"><i class="bi bi-eye"></i> Eye Strain</label>
-                        <select name="eye_strain" class="input-zen" required>
-                            <option value="" disabled selected>Pilih...</option>
-                            <option value="True">Yes</option>
-                            <option value="False">No</option>
-                        </select>
-                    </div>
-                    <div class="col-md-4">
-                        <label class="form-label-zen"><i class="bi bi-person-arms-up"></i> Neck/Back Pain</label>
-                        <select name="back_neck_pain" class="input-zen" required>
-                            <option value="" disabled selected>Pilih...</option>
-                            <option value="True">Yes</option>
-                            <option value="False">No</option>
-                        </select>
-                    </div>
-                    <div class="col-md-4">
-                        <label class="form-label-zen"><i class="bi bi-speedometer2"></i> Weight Change</label>
-                        <input type="number" step="0.1" name="weight_change_kg" class="input-zen" placeholder="Contoh: 0 (kg)" required>
-                    </div>
-                </div>
-
-                <div class="form-section-title">
-                    <i class="bi bi-people"></i> Kehidupan Sosial
-                </div>
-                <div class="row">
-                    <div class="col-md-6">
-                        <label class="form-label-zen"><i class="bi bi-person-x"></i> Social Isolation Score</label>
-                        <input type="number" name="social_isolation_score" class="input-zen" placeholder="Skala 1-10" required>
-                    </div>
-                    <div class="col-md-6">
-                        <label class="form-label-zen"><i class="bi bi-cup-hot"></i> Face-to-Face Social Hours</label>
-                        <input type="number" step="0.1" name="face_to_face_social_hours_weekly" class="input-zen" placeholder="Contoh: 5 (jam/mgg)" required>
-                    </div>
-                </div>
-
-                <div class="button-group-zen">
-                    <a href="predict_manual.php" class="btn-back-zen">
-                        <i class="bi bi-arrow-left"></i> Kembali
-                    </a>
-                    <button type="submit" name="next_2" class="btn-next-zen">
-                        Lanjut Analisis Mental <i class="bi bi-arrow-right-circle fs-5"></i>
-                    </button>
-                </div>
-
-            </form>
-        </main>
-
+        <p>
+            Lengkapi informasi mata pelajaran, semester, dan
+            keterlibatan orang tua untuk melanjutkan proses
+            prediksi hasil belajar siswa.
+        </p>
     </div>
-</div>
+
+    <div class="progress-area">
+        <div class="progress-label">
+            <span>Step 2 of 3</span>
+            <span>67% Completed</span>
+        </div>
+        <div class="progress-track">
+            <div class="progress-fill"></div>
+        </div>
+    </div>
+
+    <?php if ($error): ?>
+        <div class="error-card">
+            <i class="bi bi-exclamation-circle-fill me-2"></i>
+            <?= htmlspecialchars($error, ENT_QUOTES, 'UTF-8') ?>
+        </div>
+    <?php endif; ?>
+
+    <form method="POST" class="prediction-card">
+
+        <div class="section-title">
+            <div class="section-icon">
+                <i class="bi bi-book"></i>
+            </div>
+            <div>
+                <h3>Informasi Akademik</h3>
+                <p>Informasi mata pelajaran dan semester siswa</p>
+            </div>
+        </div>
+
+        <div class="form-grid">
+            <?php foreach (['Topic','Semester'] as $key): ?>
+                <div class="form-group">
+                    <label><?= htmlspecialchars($labels[$key]) ?></label>
+                    <select name="<?= $key ?>" required>
+                        <option value="">Pilih <?= htmlspecialchars($labels[$key]) ?></option>
+                        <?php foreach ($fields[$key] as $value): ?>
+                            <option value="<?= htmlspecialchars($value) ?>"
+                                <?= (($previous[$key] ?? '') === $value) ? 'selected' : '' ?>>
+                                <?= htmlspecialchars($value) ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+            <?php endforeach; ?>
+        </div>
+
+        <div class="section-title mt-5">
+            <div class="section-icon">
+                <i class="bi bi-people"></i>
+            </div>
+            <div>
+                <h3>Informasi Orang Tua</h3>
+                <p>Informasi keterlibatan orang tua dalam pendidikan</p>
+            </div>
+        </div>
+
+        <div class="form-grid">
+            <?php foreach (
+                ['Relation','ParentAnsweringSurvey','ParentschoolSatisfaction','StudentAbsenceDays']
+                as $key
+            ): ?>
+                <div class="form-group">
+                    <label><?= htmlspecialchars($labels[$key]) ?></label>
+                    <select name="<?= $key ?>" required>
+                        <option value="">Pilih <?= htmlspecialchars($labels[$key]) ?></option>
+                        <?php foreach ($fields[$key] as $value): ?>
+                            <option value="<?= htmlspecialchars($value) ?>"
+                                <?= (($previous[$key] ?? '') === $value) ? 'selected' : '' ?>>
+                                <?= htmlspecialchars($value) ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+            <?php endforeach; ?>
+        </div>
+
+        <div class="form-actions">
+            <a href="predict_manual.php" class="btn-back">
+                <i class="bi bi-arrow-left"></i>
+                Kembali
+            </a>
+
+            <button type="submit" class="btn-next">
+                Lanjutkan
+                <i class="bi bi-arrow-right"></i>
+            </button>
+        </div>
+
+    </form>
+</main>
 
 <?php include 'components/footer.php'; ?>

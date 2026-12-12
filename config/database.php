@@ -2,7 +2,7 @@
 
 $host = "localhost";
 $user = "root";
-$pass = "190606";
+$pass = "";
 $db   = "education_ml";
 
 /* =========================
