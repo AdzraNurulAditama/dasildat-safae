@@ -49,7 +49,6 @@ if (
     isset($_POST['new_prediction'])
 ) {
     unset($_SESSION['prediction_data']);
-
     header('Location: predict_manual.php');
     exit;
 }
@@ -89,13 +88,11 @@ $models = [
         'description' => 'Klasifikasi menggunakan pohon keputusan',
         'icon' => 'bi-diagram-3'
     ],
-
     'KNN' => [
         'name' => 'K-Nearest Neighbors',
         'description' => 'Klasifikasi berdasarkan tetangga terdekat',
         'icon' => 'bi-people'
     ],
-
     'NN' => [
         'name' => 'Neural Network',
         'description' => 'Klasifikasi menggunakan jaringan saraf tiruan',
@@ -116,7 +113,6 @@ $summaryGroups = [
         'GradeID' => 'Kelas',
         'SectionID' => 'Bagian Kelas'
     ],
-
     'Informasi Akademik' => [
         'Topic' => 'Mata Pelajaran',
         'Semester' => 'Semester',
@@ -125,7 +121,6 @@ $summaryGroups = [
         'ParentschoolSatisfaction' => 'Kepuasan Orang Tua',
         'StudentAbsenceDays' => 'Jumlah Hari Ketidakhadiran'
     ],
-
     'Aktivitas Pembelajaran' => [
         'raisedhands' => 'Raised Hands',
         'VisITedResources' => 'Visited Resources',
@@ -145,14 +140,12 @@ $resultInfo = [
         'description' => 'Siswa termasuk dalam kategori hasil belajar tinggi berdasarkan pola data yang diproses oleh model.',
         'class' => 'high'
     ],
-
     'M' => [
         'name' => 'Middle',
         'translation' => 'Menengah',
         'description' => 'Siswa termasuk dalam kategori hasil belajar menengah berdasarkan pola data yang diproses oleh model.',
         'class' => 'middle'
     ],
-
     'L' => [
         'name' => 'Low',
         'translation' => 'Rendah',
@@ -170,23 +163,13 @@ function displayFeatureValue($value, $key = '')
     $value = (string) $value;
 
     if ($key === 'Semester') {
-        if ($value === 'F') {
-            return 'Semester F';
-        }
-
-        if ($value === 'S') {
-            return 'Semester S';
-        }
+        if ($value === 'F') return 'Semester F';
+        if ($value === 'S') return 'Semester S';
     }
 
     if ($key === 'gender') {
-        if ($value === 'M') {
-            return 'Laki-laki';
-        }
-
-        if ($value === 'F') {
-            return 'Perempuan';
-        }
+        if ($value === 'M') return 'Laki-laki';
+        if ($value === 'F') return 'Perempuan';
     }
 
     $translations = [
@@ -204,6 +187,11 @@ function displayFeatureValue($value, $key = '')
     ];
 
     return $translations[$value] ?? $value;
+}
+
+function pm3Esc($value)
+{
+    return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
 }
 
 /* =========================================
@@ -238,9 +226,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 . ' harus bernilai antara '
                 . $range['min']
                 . ' sampai '
-                . $range['max']
-                . '.';
-
+                . $range['max'] . '.';
             break;
         }
 
@@ -274,7 +260,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         'StudentAbsenceDays'
     ];
 
-    // Pastikan seluruh fitur tersedia
     if (!$error) {
         foreach ($requiredFeatures as $feature) {
             if (!array_key_exists($feature, $data)) {
@@ -293,9 +278,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $tmp = tempnam(sys_get_temp_dir(), 'edu_');
 
         if ($tmp === false) {
-
             $error = 'Gagal membuat file sementara.';
-
         } else {
 
             $jsonData = json_encode(
@@ -304,12 +287,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             );
 
             if ($jsonData === false) {
-
                 $error = 'Gagal mengubah data menjadi JSON.';
                 @unlink($tmp);
 
             } elseif (file_put_contents($tmp, $jsonData) === false) {
-
                 $error = 'Gagal menyiapkan data untuk prediksi.';
                 @unlink($tmp);
 
@@ -318,12 +299,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $script = __DIR__ . DIRECTORY_SEPARATOR . 'predict_manual.py';
 
                 if (!file_exists($script)) {
-
                     $error = 'File predict_manual.py tidak ditemukan.';
+                    @unlink($tmp);
 
                 } else {
 
-                    // Jalankan Python dan tangkap output-nya
                     $cmd = 'py '
                         . escapeshellarg($script)
                         . ' '
@@ -333,21 +313,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         . ' 2>&1';
 
                     $raw = shell_exec($cmd);
-
-                    // Hapus file sementara
                     @unlink($tmp);
 
                     if ($raw === null || trim($raw) === '') {
-
                         $error = 'Python tidak menghasilkan output. Periksa instalasi Python dan konfigurasi shell_exec.';
 
                     } else {
-
-                        /*
-                         * Cari baris JSON yang valid.
-                         * Ini menghindari kegagalan jika output
-                         * Python memiliki pesan tambahan.
-                         */
 
                         $decoded = null;
 
@@ -360,9 +331,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                             $line = trim($line);
 
-                            if ($line === '') {
-                                continue;
-                            }
+                            if ($line === '') continue;
 
                             $jsonResult = json_decode($line, true);
 
@@ -376,16 +345,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         }
 
                         if (!is_array($decoded)) {
-
                             $error = 'Output Python bukan JSON yang valid. Detail: '
                                 . substr(trim($raw), 0, 1200);
 
                         } elseif (isset($decoded['error'])) {
-
                             $error = 'Prediksi gagal: ' . $decoded['error'];
 
                         } elseif (!isset($decoded['prediction'])) {
-
                             $error = 'Python tidak mengembalikan hasil prediksi. Output: '
                                 . substr(trim($raw), 0, 1200);
 
@@ -397,7 +363,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                             if (!array_key_exists($pred, $resultInfo)) {
                                 $error = 'Kategori hasil prediksi tidak dikenali: '
-                                    . htmlspecialchars($pred);
+                                    . $pred;
                                 $pred = null;
                             }
                         }
@@ -423,9 +389,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         );
 
         if (!$stmt) {
-
-            $error = 'Gagal menyiapkan penyimpanan: '
-                . mysqli_error($conn);
+            $error = 'Gagal menyiapkan penyimpanan: ' . mysqli_error($conn);
 
         } else {
 
@@ -460,12 +424,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             );
 
             if (!mysqli_stmt_execute($stmt)) {
-
-                $error = 'Gagal menyimpan hasil: '
-                    . mysqli_stmt_error($stmt);
-
+                $error = 'Gagal menyimpan hasil: ' . mysqli_stmt_error($stmt);
                 $pred = null;
-
             }
 
             mysqli_stmt_close($stmt);
@@ -490,7 +450,6 @@ if (
     isset($decoded['confidence']) &&
     is_numeric($decoded['confidence'])
 ) {
-
     $confidenceValue = (float) $decoded['confidence'];
 
     if ($confidenceValue >= 0 && $confidenceValue <= 1) {
@@ -503,683 +462,947 @@ if (
 include 'components/header.php';
 ?>
 
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+
 <style>
-.prediction-page {
-    max-width: 1100px;
-    margin: 35px auto 70px;
+body {
+    background: #f3f7f7 !important;
+}
+
+.pm {
+    --pm-ink: #0f2027;
+    --pm-surface: #ffffff;
+    --pm-surface-2: #f6f9f9;
+    --pm-line: #d5e1e2;
+    --pm-chalk: #0f2027;
+    --pm-muted: #50676d;
+    --pm-amber: #f5b942;
+    --pm-mint: #12806a;
+    --pm-danger: #b3261e;
+
+    max-width: 1120px;
+    margin: 40px auto 80px;
     padding: 0 22px;
-    color: #e2e8f0;
+    color: var(--pm-chalk);
+    font-family: 'Figtree', system-ui, sans-serif;
 }
 
-.prediction-heading {
-    text-align: center;
-    margin-bottom: 25px;
+.pm *, .pm *::before, .pm *::after {
+    box-sizing: border-box;
 }
 
-.prediction-heading .eyebrow {
-    display: inline-block;
-    padding: 7px 15px;
-    border-radius: 30px;
-    color: #7dd3fc;
-    background: rgba(56,189,248,.12);
-    border: 1px solid rgba(56,189,248,.25);
-    font-size: 11px;
+/* Judul */
+
+.pm-head {
+    margin-bottom: 34px;
+    max-width: 700px;
+}
+
+.pm-head h1 {
+    font-family: 'Bricolage Grotesque', sans-serif;
     font-weight: 800;
-    letter-spacing: 1.5px;
-    margin-bottom: 15px;
+    font-size: clamp(30px, 4.6vw, 46px);
+    line-height: 1.08;
+    letter-spacing: -.02em;
+    margin: 0 0 12px;
+    color: var(--pm-chalk);
 }
 
-.prediction-heading h1 {
-    color: #f8fafc;
-    font-size: clamp(28px,4vw,40px);
-    font-weight: 800;
-    margin-bottom: 12px;
-}
-
-.prediction-heading p {
-    color: #94a3b8;
-    font-size: 14px;
-    max-width: 650px;
-    margin: auto;
-    line-height: 1.8;
-}
-
-.progress-area {
-    max-width: 550px;
-    margin: 0 auto 30px;
-}
-
-.progress-label {
-    display: flex;
-    justify-content: space-between;
-    color: #94a3b8;
-    font-size: 12px;
-    margin-bottom: 9px;
-}
-
-.progress-track {
-    height: 7px;
-    background: #26364d;
-    border-radius: 20px;
-    overflow: hidden;
-}
-
-.progress-fill {
-    width: 100%;
-    height: 100%;
-    background: linear-gradient(90deg,#38bdf8,#818cf8);
-}
-
-.prediction-card,
-.summary-card {
-    background: #172338;
-    border: 1px solid rgba(125,211,252,.15);
-    border-radius: 22px;
-    padding: 30px;
-    box-shadow: 0 18px 45px rgba(0,0,0,.2);
-}
-
-.section-title {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding-bottom: 15px;
-    margin-bottom: 22px;
-    border-bottom: 1px solid rgba(148,163,184,.15);
-}
-
-.section-icon {
-    width: 42px;
-    height: 42px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: 12px;
-    background: rgba(56,189,248,.13);
-    color: #38bdf8;
-    font-size: 18px;
-}
-
-.section-title h3 {
-    font-size: 16px;
-    font-weight: 800;
-    color: #f8fafc;
+.pm-head p {
     margin: 0;
+    font-size: 15px;
+    line-height: 1.7;
+    color: var(--pm-muted);
 }
 
-.section-title p {
-    font-size: 11px;
-    color: #94a3b8;
-    margin: 4px 0 0;
-}
+/* Layout */
 
-.form-grid {
+.pm-layout {
     display: grid;
-    grid-template-columns: repeat(2,minmax(0,1fr));
+    grid-template-columns: 330px minmax(0, 1fr);
+    gap: 28px;
+    align-items: start;
+}
+
+.pm-aside {
+    position: sticky;
+    top: 24px;
+    display: grid;
     gap: 22px;
 }
 
-.form-group label {
-    display: block;
-    color: #cbd5e1;
-    font-size: 12px;
-    font-weight: 700;
-    margin-bottom: 9px;
-}
+/* Langkah */
 
-.form-group input {
-    width: 100%;
-    height: 47px;
-    background: #0f1b2e;
-    border: 1px solid #334155;
-    border-radius: 10px;
-    color: #e2e8f0;
-    padding: 0 13px;
-    font-family: inherit;
-    font-size: 13px;
-    outline: none;
-}
-
-.form-group input:focus {
-    border-color: #38bdf8;
-    box-shadow: 0 0 0 3px rgba(56,189,248,.12);
-}
-
-.form-group small {
-    display: block;
-    color: #64748b;
-    font-size: 10px;
-    line-height: 1.6;
-    margin-top: 7px;
-}
-
-.model-selection {
+.pm-steps {
+    list-style: none;
+    margin: 0;
+    padding: 0;
     display: grid;
-    grid-template-columns: repeat(3,minmax(0,1fr));
-    gap: 14px;
 }
 
-.model-option {
+.pm-steps li {
     position: relative;
+    display: flex;
+    gap: 14px;
+    align-items: flex-start;
+    padding-bottom: 20px;
 }
 
-.model-option input {
+.pm-steps li:last-child {
+    padding-bottom: 0;
+}
+
+.pm-steps li::before {
+    content: "";
     position: absolute;
-    opacity: 0;
-    pointer-events: none;
+    left: 15px;
+    top: 34px;
+    bottom: 2px;
+    width: 2px;
+    background: var(--pm-line);
 }
 
-.model-option label {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 17px;
-    min-height: 85px;
-    background: #0f1b2e;
-    border: 1px solid #334155;
-    border-radius: 13px;
-    cursor: pointer;
-    transition: .25s;
+.pm-steps li:last-child::before {
+    display: none;
 }
 
-.model-option label:hover {
-    border-color: #38bdf8;
-    transform: translateY(-2px);
+.pm-step-dot {
+    flex: 0 0 32px;
+    height: 32px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font-weight: 700;
+    font-size: 13px;
+    background: var(--pm-surface);
+    border: 2px solid var(--pm-line);
+    color: var(--pm-muted);
 }
 
-.model-option input:checked + label {
-    border-color: #38bdf8;
-    background: rgba(14,165,233,.12);
-    box-shadow: 0 0 0 2px rgba(56,189,248,.08);
+.pm-steps .is-complete .pm-step-dot {
+    background: var(--pm-mint);
+    border-color: var(--pm-mint);
+    color: #fff;
 }
 
-.model-symbol {
-    width: 42px;
-    height: 42px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-    background: rgba(56,189,248,.12);
-    border-radius: 11px;
-    color: #38bdf8;
-    font-size: 19px;
+.pm-steps .is-current .pm-step-dot {
+    background: var(--pm-amber);
+    border-color: var(--pm-amber);
+    color: var(--pm-ink);
 }
 
-.model-info strong {
+.pm-step-text strong {
     display: block;
-    color: #f8fafc;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--pm-muted);
+    line-height: 32px;
+}
+
+.pm-step-text span {
+    display: block;
     font-size: 12px;
-    margin-bottom: 4px;
+    color: var(--pm-muted);
+    margin-top: -4px;
+    opacity: .8;
 }
 
-.model-info small {
-    color: #94a3b8;
-    font-size: 10px;
+.pm-steps .is-current .pm-step-text strong {
+    color: var(--pm-chalk);
 }
 
-.form-actions {
+/* Kartu ringkasan siswa */
+
+.pm-idcard {
+    background: #fff;
+    border: 1px solid var(--pm-line);
+    color: var(--pm-ink);
+    border-radius: 18px;
+    padding: 20px;
+    position: relative;
+    overflow: hidden;
+    box-shadow: 0 22px 40px -22px rgba(15, 32, 39, .25);
+}
+
+.pm-idcard::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto;
+    height: 8px;
+    background: var(--pm-amber);
+}
+
+.pm-idcard-top {
     display: flex;
     justify-content: space-between;
-    gap: 12px;
-    margin-top: 30px;
-}
-
-.btn-back,
-.btn-predict,
-.btn-history {
-    display: inline-flex;
-    justify-content: center;
     align-items: center;
-    gap: 8px;
-    padding: 14px 22px;
-    border-radius: 11px;
-    font-size: 13px;
-    font-weight: 800;
-    text-decoration: none;
-    cursor: pointer;
-    transition: .25s;
+    margin: 6px 0 14px;
 }
 
-.btn-back {
-    color: #cbd5e1;
-    background: #26364d;
-    border: 1px solid #3b4b63;
-}
-
-.btn-predict {
-    color: #0f172a;
-    background: linear-gradient(135deg,#38bdf8,#818cf8);
-    border: none;
-}
-
-.btn-history {
-    color: #e2e8f0;
-    background: #26364d;
-    border: 1px solid #3b4b63;
-}
-
-.btn-back:hover,
-.btn-predict:hover,
-.btn-history:hover {
-    transform: translateY(-2px);
-}
-
-.result-card {
-    padding: 30px;
-    margin-bottom: 25px;
-    border-radius: 18px;
-    border: 1px solid;
-}
-
-.result-card.high {
-    background: rgba(34,197,94,.09);
-    border-color: rgba(74,222,128,.3);
-}
-
-.result-card.middle {
-    background: rgba(234,179,8,.08);
-    border-color: rgba(250,204,21,.3);
-}
-
-.result-card.low {
-    background: rgba(239,68,68,.08);
-    border-color: rgba(248,113,113,.3);
-}
-
-.result-top {
-    display: flex;
-    align-items: center;
-    gap: 17px;
-}
-
-.result-icon {
-    width: 55px;
-    height: 55px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-    border-radius: 15px;
-    background: rgba(34,197,94,.15);
-    color: #4ade80;
-    font-size: 25px;
-}
-
-.result-card.middle .result-icon {
-    background: rgba(234,179,8,.15);
-    color: #facc15;
-}
-
-.result-card.low .result-icon {
-    background: rgba(239,68,68,.15);
-    color: #f87171;
-}
-
-.result-status {
-    font-size: 11px;
-    font-weight: 800;
-    letter-spacing: 1px;
-}
-
-.result-card.high .result-status,
-.result-card.high h2 {
-    color: #86efac;
-}
-
-.result-card.middle .result-status,
-.result-card.middle h2 {
-    color: #fde047;
-}
-
-.result-card.low .result-status,
-.result-card.low h2 {
-    color: #fca5a5;
-}
-
-.result-card h2 {
-    font-size: 27px;
-    font-weight: 800;
-    margin: 8px 0;
-}
-
-.result-description {
-    color: #cbd5e1;
-    font-size: 13px;
-    line-height: 1.8;
-    margin: 18px 0 0;
-}
-
-.result-metrics {
-    display: grid;
-    grid-template-columns: repeat(2,minmax(0,1fr));
-    gap: 15px;
-    margin-top: 25px;
-}
-
-.metric-box {
-    padding: 17px;
-    background: rgba(15,23,42,.45);
-    border: 1px solid rgba(148,163,184,.15);
-    border-radius: 13px;
-}
-
-.metric-box span {
-    display: block;
-    color: #94a3b8;
-    font-size: 11px;
-    margin-bottom: 7px;
-}
-
-.metric-box strong {
-    color: #f8fafc;
-    font-size: 16px;
-}
-
-.result-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 12px;
-    margin-top: 25px;
-}
-
-.summary-card {
-    margin-top: 25px;
-}
-
-.summary-heading {
-    margin-bottom: 22px;
-}
-
-.summary-heading h3 {
-    color: #f8fafc;
+.pm-idcard-top h2 {
+    font-family: 'Bricolage Grotesque', sans-serif;
     font-size: 17px;
     font-weight: 800;
-    margin-bottom: 6px;
-}
-
-.summary-heading p {
-    color: #94a3b8;
-    font-size: 12px;
     margin: 0;
 }
 
-.summary-group {
+.pm-count {
+    font-size: 12px;
+    font-weight: 700;
+    background: var(--pm-ink);
+    color: #fff;
+    border-radius: 999px;
+    padding: 4px 10px;
+}
+
+.pm-idcard dl {
+    margin: 0;
+    display: grid;
+}
+
+.pm-idcard dl > div {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 9px 0;
+    border-top: 1px dashed rgba(15, 32, 39, .28);
+    font-size: 13px;
+}
+
+.pm-idcard dt {
+    color: rgba(15, 32, 39, .62);
+    font-weight: 500;
+}
+
+.pm-idcard dd {
+    margin: 0;
+    font-weight: 700;
+    text-align: right;
+}
+
+.pm-bar {
+    margin-top: 14px;
+    height: 6px;
+    border-radius: 6px;
+    background: rgba(15, 32, 39, .14);
+    overflow: hidden;
+}
+
+.pm-bar span {
+    display: block;
+    height: 100%;
+    width: 100%;
+    background: var(--pm-ink);
+}
+
+/* Form */
+
+.pm-form {
+    background: var(--pm-surface);
+    border: 1px solid var(--pm-line);
+    border-radius: 20px;
+    padding: 8px 30px 30px;
+}
+
+.pm-group {
+    border: 0;
+    margin: 0;
+    padding: 26px 0;
+    min-width: 0;
+}
+
+.pm-group + .pm-group {
+    border-top: 1px solid var(--pm-line);
+}
+
+.pm-group > legend {
+    float: left;
+    width: 100%;
+    padding: 0;
+    margin-bottom: 4px;
+    font-family: 'Bricolage Grotesque', sans-serif;
+    font-size: 20px;
+    font-weight: 600;
+    color: var(--pm-chalk);
+}
+
+.pm-group-desc {
+    clear: both;
+    margin: 0 0 20px;
+    font-size: 13.5px;
+    color: var(--pm-muted);
+    line-height: 1.6;
+}
+
+.pm-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+}
+
+.pm-field {
+    min-width: 0;
+}
+
+.pm-field label {
+    display: block;
+    margin-bottom: 8px;
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--pm-chalk);
+}
+
+.pm-field input {
+    width: 100%;
+    height: 48px;
+    padding: 0 14px;
+    background: var(--pm-surface-2);
+    border: 2px solid var(--pm-line);
+    border-radius: 12px;
+    color: var(--pm-chalk);
+    font-family: inherit;
+    font-size: 14px;
+    outline: none;
+    transition: border-color .2s;
+}
+
+.pm-field input:hover {
+    border-color: #8fb0b5;
+}
+
+.pm-field input:focus-visible {
+    outline: 3px solid var(--pm-mint);
+    outline-offset: 2px;
+    border-color: var(--pm-mint);
+}
+
+.pm-hint {
+    margin: 7px 0 0;
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--pm-muted);
+}
+
+/* Pilihan model */
+
+.pm-model-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+}
+
+.pm-model {
+    position: relative;
+    display: block;
+    cursor: pointer;
+}
+
+.pm-model input {
+    position: absolute;
+    opacity: 0;
+    inset: 0;
+}
+
+.pm-model-body {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 90px;
+    padding: 15px;
+    background: var(--pm-surface-2);
+    border: 2px solid var(--pm-line);
+    border-radius: 14px;
+    transition: border-color .2s, background .2s;
+}
+
+.pm-model:hover .pm-model-body {
+    border-color: #8fb0b5;
+}
+
+.pm-model input:checked + .pm-model-body {
+    border-color: var(--pm-amber);
+    background: rgba(245, 185, 66, .14);
+}
+
+.pm-model input:focus-visible + .pm-model-body {
+    outline: 3px solid var(--pm-mint);
+    outline-offset: 2px;
+}
+
+.pm-model-icon {
+    flex: 0 0 42px;
+    height: 42px;
+    display: grid;
+    place-items: center;
+    border-radius: 12px;
+    background: #fdf0d0;
+    color: #855600;
+    font-size: 19px;
+}
+
+.pm-model-text strong {
+    display: block;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--pm-chalk);
+    line-height: 1.4;
+}
+
+.pm-model-text small {
+    display: block;
+    margin-top: 5px;
+    font-size: 11px;
+    color: var(--pm-muted);
+    line-height: 1.4;
+}
+
+/* Error */
+
+.pm-error {
+    margin: 22px 0 0;
+    padding: 14px 16px;
+    border-radius: 12px;
+    background: #fdecea;
+    border: 1px solid #f2b8b5;
+    color: var(--pm-danger);
+    font-size: 14px;
+    font-weight: 500;
+}
+
+/* Tombol */
+
+.pm-submit {
+    margin-top: 6px;
+    padding-top: 26px;
+    border-top: 1px solid var(--pm-line);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+}
+
+.pm-submit p {
+    margin: 0;
+    font-size: 13px;
+    color: var(--pm-muted);
+    max-width: 340px;
+    line-height: 1.5;
+}
+
+.pm-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 14px 26px;
+    border: 0;
+    border-radius: 12px;
+    background: var(--pm-amber);
+    color: var(--pm-ink);
+    font-family: inherit;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    text-decoration: none;
+    transition: background .2s, transform .15s;
+}
+
+.pm-btn:hover {
+    background: #ffc965;
+}
+
+.pm-btn:active {
+    transform: translateY(1px);
+}
+
+.pm-btn:focus-visible {
+    outline: 3px solid var(--pm-mint);
+    outline-offset: 3px;
+}
+
+/* Hasil prediksi */
+
+.pm-result {
+    background: #fff;
+    border: 1px solid var(--pm-line);
+    border-radius: 20px;
+    padding: 30px;
+    margin-bottom: 24px;
+    box-shadow: 0 22px 40px -22px rgba(15, 32, 39, .2);
+}
+
+.pm-result.high {
+    border-top: 7px solid #12806a;
+}
+
+.pm-result.middle {
+    border-top: 7px solid #d69b22;
+}
+
+.pm-result.low {
+    border-top: 7px solid #b3261e;
+}
+
+.pm-result-top {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+}
+
+.pm-result-icon {
+    flex: 0 0 54px;
+    height: 54px;
+    display: grid;
+    place-items: center;
+    border-radius: 15px;
+    background: #e3f4ed;
+    color: #12806a;
+    font-size: 24px;
+}
+
+.pm-result.middle .pm-result-icon {
+    background: #fff4d9;
+    color: #a16b00;
+}
+
+.pm-result.low .pm-result-icon {
+    background: #fdecea;
+    color: #b3261e;
+}
+
+.pm-result-status {
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 1px;
+    color: var(--pm-muted);
+}
+
+.pm-result h2 {
+    font-family: 'Bricolage Grotesque', sans-serif;
+    font-size: 28px;
+    font-weight: 800;
+    margin: 7px 0;
+    color: var(--pm-ink);
+}
+
+.pm-result-description {
+    color: var(--pm-muted);
+    font-size: 14px;
+    line-height: 1.7;
+    margin: 20px 0;
+}
+
+.pm-metrics {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+}
+
+.pm-metric {
+    padding: 17px;
+    background: var(--pm-surface-2);
+    border: 1px solid var(--pm-line);
+    border-radius: 13px;
+}
+
+.pm-metric span {
+    display: block;
+    color: var(--pm-muted);
+    font-size: 12px;
+    margin-bottom: 7px;
+}
+
+.pm-metric strong {
+    color: var(--pm-ink);
+    font-size: 17px;
+}
+
+.pm-result-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 24px;
+}
+
+.pm-btn-secondary {
+    background: var(--pm-surface-2);
+    border: 1px solid var(--pm-line);
+}
+
+.pm-btn-secondary:hover {
+    background: #eaf1f1;
+}
+
+/* Ringkasan data */
+
+.pm-summary {
+    background: #fff;
+    border: 1px solid var(--pm-line);
+    border-radius: 20px;
+    padding: 26px;
+}
+
+.pm-summary h3 {
+    font-family: 'Bricolage Grotesque', sans-serif;
+    font-size: 21px;
+    font-weight: 800;
+    margin: 0 0 7px;
+    color: var(--pm-ink);
+}
+
+.pm-summary-intro {
+    color: var(--pm-muted);
+    font-size: 13px;
+    line-height: 1.6;
+    margin: 0 0 24px;
+}
+
+.pm-summary-group {
     margin-bottom: 24px;
 }
 
-.summary-group:last-child {
+.pm-summary-group:last-child {
     margin-bottom: 0;
 }
 
-.summary-group h4 {
-    color: #7dd3fc;
-    font-size: 13px;
+.pm-summary-group h4 {
+    color: var(--pm-mint);
+    font-size: 14px;
     font-weight: 800;
-    margin-bottom: 13px;
+    margin: 0 0 12px;
 }
 
-.summary-grid {
+.pm-summary-grid {
     display: grid;
-    grid-template-columns: repeat(2,minmax(0,1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px;
 }
 
-.summary-item {
+.pm-summary-item {
     padding: 13px 15px;
-    background: #0f1b2e;
-    border: 1px solid #26364d;
+    background: var(--pm-surface-2);
+    border: 1px solid var(--pm-line);
     border-radius: 10px;
+    min-width: 0;
 }
 
-.summary-item span {
+.pm-summary-item span {
     display: block;
-    color: #94a3b8;
-    font-size: 10px;
+    color: var(--pm-muted);
+    font-size: 11px;
     margin-bottom: 6px;
 }
 
-.summary-item strong {
+.pm-summary-item strong {
     display: block;
-    color: #e2e8f0;
-    font-size: 12px;
+    color: var(--pm-ink);
+    font-size: 13px;
     overflow-wrap: anywhere;
 }
 
-.error-card {
-    padding: 15px 18px;
-    margin-bottom: 20px;
-    border-radius: 12px;
-    background: rgba(239,68,68,.12);
-    border: 1px solid rgba(248,113,113,.3);
-    color: #fca5a5;
-    font-size: 13px;
+/* Responsif */
+
+@media (max-width: 960px) {
+    .pm-layout {
+        grid-template-columns: 1fr;
+    }
+
+    .pm-aside {
+        position: static;
+    }
+
+    .pm-idcard {
+        display: none;
+    }
+
+    .pm-steps {
+        grid-template-columns: repeat(3, 1fr);
+        gap: 10px;
+    }
+
+    .pm-steps li {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 8px;
+        padding-bottom: 0;
+    }
+
+    .pm-steps li::before {
+        display: none;
+    }
+
+    .pm-step-text strong {
+        line-height: 1.3;
+        font-size: 13px;
+    }
+
+    .pm-step-text span {
+        display: none;
+    }
 }
 
-@media(max-width:768px) {
-    .model-selection {
+@media (max-width: 720px) {
+    .pm-form {
+        padding: 4px 18px 24px;
+    }
+
+    .pm-model-grid {
         grid-template-columns: 1fr;
     }
 }
 
-@media(max-width:600px) {
-    .prediction-card,
-    .summary-card {
-        padding: 22px 17px;
+@media (max-width: 520px) {
+    .pm {
+        margin-top: 26px;
+        padding: 0 16px;
     }
 
-    .form-grid,
-    .summary-grid,
-    .result-metrics {
+    .pm-grid,
+    .pm-summary-grid,
+    .pm-metrics {
         grid-template-columns: 1fr;
     }
 
-    .form-actions {
-        flex-direction: column-reverse;
-    }
-
-    .btn-back,
-    .btn-predict {
+    .pm-btn {
         width: 100%;
     }
 
-    .result-card {
-        padding: 22px 17px;
+    .pm-submit p {
+        max-width: none;
     }
 
-    .result-card h2 {
-        font-size: 22px;
+    .pm-result,
+    .pm-summary {
+        padding: 21px 17px;
+    }
+
+    .pm-result h2 {
+        font-size: 23px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .pm * {
+        transition: none !important;
     }
 }
 </style>
 
-<main class="prediction-page">
+<main class="pm">
 
-    <div class="prediction-heading">
-
-        <span class="eyebrow">
-            <i class="bi bi-cpu me-1"></i>
-            MACHINE LEARNING SYSTEM
-        </span>
-
-        <h1>Aktivitas Pembelajaran</h1>
-
+    <header class="pm-head">
+        <h1>Aktivitas pembelajaran</h1>
         <p>
-            Masukkan data aktivitas siswa selama proses pembelajaran,
-            kemudian pilih algoritma Machine Learning untuk
+            Masukkan data aktivitas siswa selama proses pembelajaran.
+            Setelah itu, pilih algoritma Machine Learning untuk
             mendapatkan prediksi hasil belajar.
         </p>
+    </header>
 
-    </div>
+    <div class="pm-layout">
 
-    <div class="progress-area">
+        <aside class="pm-aside" aria-label="Ringkasan dan langkah">
 
-        <div class="progress-label">
-            <span>Step 3 of 3</span>
-            <span>100% Completed</span>
-        </div>
-
-        <div class="progress-track">
-            <div class="progress-fill"></div>
-        </div>
-
-    </div>
-
-    <?php if ($error): ?>
-
-        <div class="error-card">
-            <i class="bi bi-exclamation-circle-fill me-2"></i>
-
-            <?= htmlspecialchars(
-                $error,
-                ENT_QUOTES,
-                'UTF-8'
-            ) ?>
-        </div>
-
-    <?php endif; ?>
-
-    <?php if ($pred !== null && !$error): ?>
-
-        <?php $result = $resultInfo[$pred]; ?>
-
-        <section class="result-card <?= $result['class'] ?>">
-
-            <div class="result-top">
-
-                <div class="result-icon">
-                    <i class="bi bi-check-circle-fill"></i>
-                </div>
-
-                <div>
-
-                    <span class="result-status">
-                        PREDICTION COMPLETED
+            <ol class="pm-steps">
+                <li class="is-complete">
+                    <span class="pm-step-dot">1</span>
+                    <span class="pm-step-text">
+                        <strong>Informasi siswa</strong>
+                        <span>Identitas dan posisi kelas</span>
                     </span>
+                </li>
 
-                    <h2>
-                        <?= htmlspecialchars($result['name']) ?>
-                        (<?= htmlspecialchars($result['translation']) ?>)
-                    </h2>
+                <li class="is-complete">
+                    <span class="pm-step-dot">2</span>
+                    <span class="pm-step-text">
+                        <strong>Informasi akademik</strong>
+                        <span>Mata pelajaran dan kehadiran</span>
+                    </span>
+                </li>
 
-                    <p style="margin:0;color:#cbd5e1;font-size:12px;">
-                        Kode kelas prediksi:
-                        <strong>
-                            <?= htmlspecialchars($pred) ?>
-                        </strong>
-                    </p>
+                <li class="is-current" aria-current="step">
+                    <span class="pm-step-dot">3</span>
+                    <span class="pm-step-text">
+                        <strong>Aktivitas belajar</strong>
+                        <span>Keterlibatan dalam pembelajaran</span>
+                    </span>
+                </li>
+            </ol>
 
+            <div class="pm-idcard">
+                <div class="pm-idcard-top">
+                    <h2>Kartu siswa</h2>
+                    <span class="pm-count">12 dari 12</span>
                 </div>
 
+                <dl>
+                    <?php
+                    $previewFields = [
+                        'gender' => 'Jenis Kelamin',
+                        'NationalITy' => 'Kewarganegaraan',
+                        'PlaceofBirth' => 'Tempat Lahir',
+                        'StageID' => 'Jenjang Pendidikan',
+                        'GradeID' => 'Tingkat Kelas',
+                        'SectionID' => 'Kelompok Kelas',
+                        'Topic' => 'Mata Pelajaran',
+                        'Semester' => 'Semester',
+                        'Relation' => 'Hubungan Orang Tua',
+                        'ParentAnsweringSurvey' => 'Survei Orang Tua',
+                        'ParentschoolSatisfaction' => 'Kepuasan Orang Tua',
+                        'StudentAbsenceDays' => 'Ketidakhadiran'
+                    ];
+
+                    foreach ($previewFields as $key => $label):
+                    ?>
+                        <div>
+                            <dt><?= pm3Esc($label) ?></dt>
+                            <dd><?= pm3Esc(
+                                displayFeatureValue($previous[$key] ?? '-', $key)
+                            ) ?></dd>
+                        </div>
+                    <?php endforeach; ?>
+                </dl>
+
+                <div class="pm-bar"><span></span></div>
             </div>
 
-            <p class="result-description">
-                <?= htmlspecialchars($result['description']) ?>
-            </p>
+        </aside>
 
-            <div class="result-metrics">
+        <?php if ($pred !== null && !$error): ?>
 
-                <div class="metric-box">
+            <?php $result = $resultInfo[$pred]; ?>
 
-                    <span>
-                        <i class="bi bi-bullseye me-1"></i>
-                        Confidence
-                    </span>
+            <section class="pm-result <?= pm3Esc($result['class']) ?>">
 
-                    <strong>
-                        <?= $confidenceDisplay !== null
-                            ? htmlspecialchars($confidenceDisplay) . '%'
-                            : 'Tidak tersedia' ?>
-                    </strong>
+                <div class="pm-result-top">
 
-                </div>
+                    <div class="pm-result-icon">
+                        <i class="bi bi-check-circle-fill"></i>
+                    </div>
 
-                <div class="metric-box">
+                    <div>
+                        <span class="pm-result-status">
+                            PREDICTION COMPLETED
+                        </span>
 
-                    <span>
-                        <i class="bi bi-cpu me-1"></i>
-                        Algoritma yang Digunakan
-                    </span>
+                        <h2>
+                            <?= pm3Esc($result['name']) ?>
+                            (<?= pm3Esc($result['translation']) ?>)
+                        </h2>
 
-                    <strong>
-                        <?= htmlspecialchars($models[$model]['name']) ?>
-                    </strong>
+                        <p style="margin:0;color:#50676d;font-size:13px;">
+                            Kode kelas prediksi:
+                            <strong><?= pm3Esc($pred) ?></strong>
+                        </p>
+                    </div>
 
                 </div>
 
-            </div>
-
-            <div class="result-actions">
-
-                <a href="history.php" class="btn-history">
-                    <i class="bi bi-clock-history"></i>
-                    Lihat Riwayat Prediksi
-                </a>
-
-                <form method="POST" style="margin:0;">
-
-                    <button
-                        type="submit"
-                        name="new_prediction"
-                        value="1"
-                        class="btn-predict">
-
-                        <i class="bi bi-plus-circle"></i>
-                        Buat Prediksi Baru
-
-                    </button>
-
-                </form>
-
-            </div>
-
-        </section>
-
-        <section class="summary-card">
-
-            <div class="summary-heading">
-
-                <h3>
-                    <i class="bi bi-clipboard-data me-2"></i>
-                    Ringkasan Data Prediksi
-                </h3>
-
-                <p>
-                    Berikut merupakan seluruh data yang digunakan
-                    dalam proses prediksi hasil belajar siswa.
+                <p class="pm-result-description">
+                    <?= pm3Esc($result['description']) ?>
                 </p>
 
-            </div>
+                <div class="pm-metrics">
 
-            <?php foreach ($summaryGroups as $groupName => $fields): ?>
+                    <div class="pm-metric">
+                        <span>
+                            <i class="bi bi-bullseye me-1"></i>
+                            Confidence
+                        </span>
 
-                <div class="summary-group">
+                        <strong>
+                            <?= $confidenceDisplay !== null
+                                ? pm3Esc($confidenceDisplay) . '%'
+                                : 'Tidak tersedia' ?>
+                        </strong>
+                    </div>
 
-                    <h4>
-                        <i class="bi bi-folder2-open me-2"></i>
-                        <?= htmlspecialchars($groupName) ?>
-                    </h4>
+                    <div class="pm-metric">
+                        <span>
+                            <i class="bi bi-cpu me-1"></i>
+                            Algoritma yang Digunakan
+                        </span>
 
-                    <div class="summary-grid">
+                        <strong>
+                            <?= pm3Esc($models[$model]['name']) ?>
+                        </strong>
+                    </div>
 
-                        <?php foreach ($fields as $key => $label): ?>
+                </div>
 
-                            <div class="summary-item">
+                <div class="pm-result-actions">
 
-                                <span>
-                                    <?= htmlspecialchars($label) ?>
-                                </span>
+                    <a href="history.php" class="pm-btn pm-btn-secondary">
+                        <i class="bi bi-clock-history"></i>
+                        Lihat Riwayat Prediksi
+                    </a>
 
-                                <strong>
-                                    <?= htmlspecialchars(
-                                        displayFeatureValue(
-                                            $previous[$key] ?? '-',
-                                            $key
-                                        ),
-                                        ENT_QUOTES,
-                                        'UTF-8'
-                                    ) ?>
-                                </strong>
+                    <form method="POST" style="margin:0;">
+                        <button
+                            type="submit"
+                            name="new_prediction"
+                            value="1"
+                            class="pm-btn">
+                            <i class="bi bi-plus-circle"></i>
+                            Buat Prediksi Baru
+                        </button>
+                    </form>
+
+                </div>
+
+            </section>
+
+        <?php else: ?>
+
+            <form method="POST" class="pm-form">
+
+                <?php if ($error): ?>
+                    <div class="pm-error" role="alert">
+                        <i class="bi bi-exclamation-circle-fill me-2"></i>
+                        <?= pm3Esc($error) ?>
+                    </div>
+                <?php endif; ?>
+
+                <fieldset class="pm-group">
+
+                    <legend>Aktivitas pembelajaran</legend>
+
+                    <p class="pm-group-desc">
+                        Masukkan jumlah aktivitas siswa selama mengikuti
+                        kegiatan pembelajaran di sekolah.
+                    </p>
+
+                    <div class="pm-grid">
+
+                        <?php foreach ($numericFields as $key => $range): ?>
+
+                            <div class="pm-field">
+
+                                <label for="<?= pm3Esc($key) ?>">
+                                    <?= pm3Esc($labels[$key]) ?>
+                                </label>
+
+                                <input
+                                    type="number"
+                                    id="<?= pm3Esc($key) ?>"
+                                    name="<?= pm3Esc($key) ?>"
+                                    min="<?= $range['min'] ?>"
+                                    max="<?= $range['max'] ?>"
+                                    value="<?= pm3Esc(
+                                        $_POST[$key]
+                                        ?? $previous[$key]
+                                        ?? $range['min']
+                                    ) ?>"
+                                    required>
+
+                                <p class="pm-hint">
+                                    <?= pm3Esc($descriptions[$key]) ?>
+                                    Rentang nilai:
+                                    <?= $range['min'] ?>–<?= $range['max'] ?>.
+                                </p>
 
                             </div>
 
@@ -1187,145 +1410,130 @@ include 'components/header.php';
 
                     </div>
 
+                </fieldset>
+
+                <fieldset class="pm-group">
+
+                    <legend>Pilih model prediksi</legend>
+
+                    <p class="pm-group-desc">
+                        Pilih algoritma Machine Learning yang akan digunakan
+                        untuk memprediksi hasil belajar siswa.
+                    </p>
+
+                    <div class="pm-model-grid">
+
+                        <?php foreach ($models as $key => $info): ?>
+
+                            <label class="pm-model">
+
+                                <input
+                                    type="radio"
+                                    name="model"
+                                    value="<?= pm3Esc($key) ?>"
+                                    <?= (
+                                        ($_POST['model'] ?? 'DT') === $key
+                                    ) ? 'checked' : '' ?>>
+
+                                <span class="pm-model-body">
+
+                                    <span class="pm-model-icon">
+                                        <i class="bi <?= pm3Esc($info['icon']) ?>"></i>
+                                    </span>
+
+                                    <span class="pm-model-text">
+                                        <strong>
+                                            <?= pm3Esc($info['name']) ?>
+                                        </strong>
+
+                                        <small>
+                                            <?= pm3Esc($info['description']) ?>
+                                        </small>
+                                    </span>
+
+                                </span>
+
+                            </label>
+
+                        <?php endforeach; ?>
+
+                    </div>
+
+                </fieldset>
+
+                <div class="pm-submit">
+
+                    <a href="predict_manual_2.php" class="pm-btn pm-btn-secondary">
+                        <i class="bi bi-arrow-left"></i>
+                        Kembali
+                    </a>
+
+                    <button type="submit" class="pm-btn">
+                        <i class="bi bi-magic"></i>
+                        Prediksi Hasil Belajar
+                    </button>
+
                 </div>
 
-            <?php endforeach; ?>
+            </form>
 
-        </section>
+        <?php endif; ?>
 
-    <?php else: ?>
+        <?php if ($pred !== null && !$error): ?>
 
-        <form method="POST" class="prediction-card">
+            <section class="pm-summary" style="grid-column: 1 / -1;">
 
-            <div class="section-title">
+                <h3>
+                    <i class="bi bi-clipboard-data me-2"></i>
+                    Ringkasan Data Prediksi
+                </h3>
 
-                <div class="section-icon">
-                    <i class="bi bi-graph-up-arrow"></i>
-                </div>
+                <p class="pm-summary-intro">
+                    Berikut seluruh data yang digunakan dalam proses
+                    prediksi hasil belajar siswa.
+                </p>
 
-                <div>
-                    <h3>Aktivitas Pembelajaran</h3>
-                    <p>Data aktivitas siswa selama proses belajar</p>
-                </div>
+                <?php foreach ($summaryGroups as $groupName => $fields): ?>
 
-            </div>
+                    <div class="pm-summary-group">
 
-            <div class="form-grid">
+                        <h4>
+                            <i class="bi bi-folder2-open me-2"></i>
+                            <?= pm3Esc($groupName) ?>
+                        </h4>
 
-                <?php foreach ($numericFields as $key => $range): ?>
+                        <div class="pm-summary-grid">
 
-                    <div class="form-group">
+                            <?php foreach ($fields as $key => $label): ?>
 
-                        <label>
-                            <?= htmlspecialchars($labels[$key]) ?>
-                        </label>
+                                <div class="pm-summary-item">
 
-                        <input
-                            type="number"
-                            name="<?= htmlspecialchars($key) ?>"
-                            min="<?= $range['min'] ?>"
-                            max="<?= $range['max'] ?>"
-                            value="<?= htmlspecialchars(
-                                (string)(
-                                    $_POST[$key]
-                                    ?? $previous[$key]
-                                    ?? $range['min']
-                                )
-                            ) ?>"
-                            required>
+                                    <span><?= pm3Esc($label) ?></span>
 
-                        <small>
-                            <?= htmlspecialchars($descriptions[$key]) ?>
+                                    <strong>
+                                        <?= pm3Esc(
+                                            displayFeatureValue(
+                                                $previous[$key] ?? '-',
+                                                $key
+                                            )
+                                        ) ?>
+                                    </strong>
 
-                            Rentang nilai:
-                            <?= $range['min'] ?>–<?= $range['max'] ?>.
-                        </small>
+                                </div>
+
+                            <?php endforeach; ?>
+
+                        </div>
 
                     </div>
 
                 <?php endforeach; ?>
 
-            </div>
+            </section>
 
-            <div class="section-title mt-5">
+        <?php endif; ?>
 
-                <div class="section-icon">
-                    <i class="bi bi-cpu"></i>
-                </div>
-
-                <div>
-                    <h3>Pilih Model Prediksi</h3>
-                    <p>Tentukan algoritma yang akan digunakan</p>
-                </div>
-
-            </div>
-
-            <div class="model-selection">
-
-                <?php foreach ($models as $key => $info): ?>
-
-                    <div class="model-option">
-
-                        <input
-                            type="radio"
-                            name="model"
-                            id="model_<?= $key ?>"
-                            value="<?= $key ?>"
-                            <?= (
-                                ($_POST['model'] ?? 'DT') === $key
-                            ) ? 'checked' : '' ?>>
-
-                        <label for="model_<?= $key ?>">
-
-                            <div class="model-symbol">
-                                <i class="bi <?= $info['icon'] ?>"></i>
-                            </div>
-
-                            <div class="model-info">
-
-                                <strong>
-                                    <?= htmlspecialchars($info['name']) ?>
-                                </strong>
-
-                                <small>
-                                    <?= htmlspecialchars($info['description']) ?>
-                                </small>
-
-                            </div>
-
-                        </label>
-
-                    </div>
-
-                <?php endforeach; ?>
-
-            </div>
-
-            <div class="form-actions">
-
-                <a
-                    href="predict_manual_2.php"
-                    class="btn-back">
-
-                    <i class="bi bi-arrow-left"></i>
-                    Kembali
-
-                </a>
-
-                <button
-                    type="submit"
-                    class="btn-predict">
-
-                    <i class="bi bi-magic"></i>
-                    Prediksi Hasil Belajar
-
-                </button>
-
-            </div>
-
-        </form>
-
-    <?php endif; ?>
+    </div>
 
 </main>
 
