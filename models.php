@@ -1,3 +1,4 @@
+
 <?php
 include 'components/header.php';
 
@@ -21,6 +22,7 @@ $models = [
             'Perubahan data dapat memengaruhi struktur pohon keputusan.'
         ]
     ],
+
     'KNN' => [
         'name' => 'K-Nearest Neighbor',
         'short' => 'KNN',
@@ -39,23 +41,26 @@ $models = [
             'Hasil dipengaruhi oleh pemilihan jumlah tetangga dan skala fitur.'
         ]
     ],
-    'SVM' => [
-        'name' => 'Support Vector Machine',
-        'short' => 'SVM',
-        'icon' => '📐',
+
+    'NN' => [
+        'name' => 'Neural Network',
+        'short' => 'NN',
+        'icon' => '🧠',
         'color' => '#a5b4fc',
-        'description' => 'SVM mengklasifikasikan performa akademik dengan mencari batas pemisah terbaik antar kategori berdasarkan karakteristik data siswa.',
+        'description' => 'Neural Network menggunakan jaringan saraf tiruan untuk mempelajari pola hubungan antarfitur pada data siswa. Pola yang dipelajari digunakan untuk mengklasifikasikan performa akademik ke dalam kategori Low, Middle, atau High.',
         'parameters' => [
-            ['label' => 'Probability', 'value' => 'True'],
-            ['label' => 'Random State', 'value' => '42']
+            ['label' => 'Hidden Layer', 'value' => '(50,)'],
+            ['label' => 'Activation', 'value' => 'tanh'],
+            ['label' => 'Solver', 'value' => 'adam'],
+            ['label' => 'Alpha', 'value' => '0.0001']
         ],
         'advantages' => [
-            'Dapat menangani klasifikasi dengan banyak fitur.',
-            'Menggunakan batas pemisah untuk membedakan kategori data.'
+            'Dapat mempelajari hubungan pola data yang kompleks.',
+            'Mampu digunakan untuk klasifikasi dengan beberapa kategori.'
         ],
         'limitations' => [
-            'Pemilihan parameter dapat memengaruhi hasil model.',
-            'Proses pelatihan dapat membutuhkan waktu lebih lama pada dataset besar.'
+            'Proses pelatihan membutuhkan pengaturan parameter yang sesuai.',
+            'Hasil model lebih sulit dijelaskan dibandingkan Decision Tree.'
         ]
     ]
 ];
@@ -86,13 +91,13 @@ $models = [
                     Mengenal algoritma Machine Learning yang digunakan
                     untuk mengklasifikasikan performa akademik siswa
                     berdasarkan karakteristik dan aktivitas pembelajaran
-                    pada dataset xAPI-Edu-Data.
+                    pada dataset Student Performance.
                 </p>
 
                 <div class="hero-tags">
                     <span>Decision Tree</span>
                     <span>KNN</span>
-                    <span>SVM</span>
+                    <span>Neural Network</span>
                 </div>
             </div>
 
@@ -224,33 +229,34 @@ $models = [
                 <div class="preprocessing-grid">
                     <div class="process-card">
                         <span class="process-number">01</span>
-                        <div class="process-icon">🔢</div>
-                        <h3>Numeric Features</h3>
+                        <div class="process-icon">🔠</div>
+                        <h3>Frequency Encoding</h3>
                         <p>
-                            Menggunakan median untuk menangani nilai kosong
-                            dan StandardScaler untuk menyamakan skala fitur numerik.
+                            Mengubah nilai pada fitur kategorikal menjadi
+                            nilai numerik berdasarkan frekuensi kemunculan
+                            setiap kategori pada data training.
                         </p>
                     </div>
 
                     <div class="process-card">
                         <span class="process-number">02</span>
-                        <div class="process-icon">🔠</div>
-                        <h3>Categorical Features</h3>
+                        <div class="process-icon">📏</div>
+                        <h3>StandardScaler</h3>
                         <p>
-                            Menggunakan most frequent untuk menangani nilai
-                            kosong dan OneHotEncoder untuk mengubah kategori
-                            menjadi representasi numerik.
+                            Menyamakan skala fitur numerik menggunakan
+                            StandardScaler agar perbedaan rentang nilai
+                            tidak mendominasi proses pembelajaran model.
                         </p>
                     </div>
 
                     <div class="process-card">
                         <span class="process-number">03</span>
-                        <div class="process-icon">🧪</div>
-                        <h3>Data Splitting</h3>
+                        <div class="process-icon">🎯</div>
+                        <h3>Feature Selection</h3>
                         <p>
-                            Dataset dibagi menjadi 80% data training
-                            dan 20% data testing dengan random state 42
-                            serta stratifikasi berdasarkan target.
+                            Menggunakan seleksi fitur JMI untuk memilih
+                            lima fitur yang digunakan dalam proses
+                            pelatihan dan prediksi model.
                         </p>
                     </div>
                 </div>
@@ -309,13 +315,13 @@ $models = [
                     <div class="workflow-step">
                         <span>02</span>
                         <strong>Preprocessing</strong>
-                        <p>Imputasi, encoding, dan scaling data.</p>
+                        <p>Frequency Encoding, scaling, dan seleksi fitur.</p>
                     </div>
                     <div class="workflow-arrow">→</div>
                     <div class="workflow-step">
                         <span>03</span>
                         <strong>Classification</strong>
-                        <p>DT, KNN, atau SVM memproses data.</p>
+                        <p>DT, KNN, atau Neural Network memproses data.</p>
                     </div>
                     <div class="workflow-arrow">→</div>
                     <div class="workflow-step">
@@ -332,21 +338,15 @@ $models = [
 
 <style>
 #model-page {
-    --ink: #0f172a;
-    --text: #475569;
-    --muted: #64748b;
-    --line: #e2e8f0;
-    --surface: #ffffff;
-    --soft: #f8faff;
-    --blue: #0284c7;
-    --indigo: #4f46e5;
-    --gradient: linear-gradient(135deg, #0284c7, #4f46e5);
-    --shadow: 0 1px 2px rgba(15,23,42,.04), 0 12px 32px rgba(49,71,140,.09);
-    --shadow-hover: 0 24px 48px rgba(49,71,140,.16);
+    --navy-950: #0b1535;
+    --navy-900: #101e49;
+    --navy-800: #172b61;
+    --blue: #38bdf8;
+    --indigo: #818cf8;
     width: 100%;
     overflow: hidden;
-    color: var(--ink);
-    background: #fff;
+    color: #e2e8f0;
+    background: var(--navy-950);
     font-family: 'Plus Jakarta Sans', sans-serif;
 }
 
@@ -354,6 +354,7 @@ $models = [
     box-sizing: border-box;
 }
 
+/* CONTAINER */
 #model-page .model-container {
     width: min(1200px, calc(100% - 48px));
     margin: auto;
@@ -361,25 +362,13 @@ $models = [
 
 /* HERO */
 #model-page .model-hero {
+    min-height: auto;
     padding: 13rem 0 6rem;
     position: relative;
-    isolation: isolate;
     background:
-        radial-gradient(circle at 85% 15%, rgba(56,189,248,.28), transparent 32%),
-        radial-gradient(circle at 10% 75%, rgba(129,140,248,.24), transparent 34%),
-        radial-gradient(circle at 55% 100%, rgba(52,211,153,.14), transparent 30%),
-        linear-gradient(180deg, #f5f9ff, #eef2ff);
-}
-
-#model-page .model-hero::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    background-image: radial-gradient(rgba(79,70,229,.18) 1px, transparent 1px);
-    background-size: 26px 26px;
-    -webkit-mask-image: linear-gradient(180deg, #000, transparent 75%);
-    mask-image: linear-gradient(180deg, #000, transparent 75%);
+        radial-gradient(circle at 82% 18%, rgba(14,165,233,.24), transparent 29%),
+        radial-gradient(circle at 10% 88%, rgba(99,102,241,.22), transparent 32%),
+        linear-gradient(125deg, #0b1535 0%, #172b61 55%, #1e3a8a 100%);
 }
 
 #model-page .model-hero .model-container {
@@ -401,15 +390,14 @@ $models = [
     display: inline-flex;
     align-items: center;
     gap: 10px;
-    padding: 9px 16px;
+    padding: 9px 15px;
     border-radius: 50px;
-    color: #4338ca;
-    background: #fff;
-    border: 1px solid #c7d2fe;
-    box-shadow: 0 6px 18px rgba(79,70,229,.1);
-    font-size: 11px;
+    color: #7dd3fc;
+    background: rgba(14,165,233,.12);
+    border: 1px solid rgba(125,211,252,.25);
+    font-size: 10px;
     font-weight: 800;
-    letter-spacing: .1em;
+    letter-spacing: .12em;
     text-transform: uppercase;
 }
 
@@ -417,8 +405,8 @@ $models = [
     width: 8px;
     height: 8px;
     border-radius: 50%;
-    background: #10b981;
-    animation: modelPulse 2s infinite;
+    background: #38bdf8;
+    box-shadow: 0 0 12px #38bdf8;
 }
 
 #model-page .hero-content h1 {
@@ -426,27 +414,25 @@ $models = [
     flex-direction: column;
     align-items: center;
     margin: 28px 0 22px;
-    color: var(--ink);
+    color: #fff;
     font-size: clamp(3.5rem, 7vw, 6rem);
-    font-weight: 800;
+    font-weight: 900;
     line-height: 1.05;
     letter-spacing: -.055em;
 }
 
 #model-page .hero-content h1 span {
-    padding: 0 .08em .08em;
-    background: var(--gradient);
+    background: linear-gradient(135deg,#38bdf8,#818cf8);
     -webkit-background-clip: text;
-    background-clip: text;
     -webkit-text-fill-color: transparent;
 }
 
 #model-page .hero-content > p {
     max-width: 690px;
     margin: 0 auto;
-    color: var(--text);
-    font-size: 17px;
-    line-height: 1.85;
+    color: #cbd5e1;
+    font-size: 15px;
+    line-height: 1.9;
 }
 
 #model-page .hero-tags {
@@ -458,23 +444,23 @@ $models = [
 }
 
 #model-page .hero-tags span {
-    padding: 10px 20px;
-    border-radius: 50px;
-    color: #fff;
-    background: var(--gradient);
-    box-shadow: 0 8px 20px rgba(79,70,229,.25);
-    font-size: 12px;
+    padding: 9px 18px;
+    border-radius: 10px;
+    color: #bae6fd;
+    background: rgba(255,255,255,.07);
+    border: 1px solid rgba(125,211,252,.2);
+    font-size: 11px;
     font-weight: 700;
 }
 
 /* HERO VISUAL */
 #model-page .hero-visual {
     width: 100%;
-    border: 1px solid #fff;
-    border-radius: 24px;
+    border: 1px solid rgba(125,211,252,.25);
+    border-radius: 22px;
     overflow: hidden;
-    background: rgba(255,255,255,.85);
-    box-shadow: 0 30px 70px rgba(49,71,140,.18);
+    background: rgba(15,29,69,.65);
+    box-shadow: 0 25px 65px rgba(0,0,0,.2);
     backdrop-filter: blur(22px);
 }
 
@@ -483,10 +469,10 @@ $models = [
     justify-content: space-between;
     align-items: center;
     padding: 17px 25px;
-    color: var(--muted);
-    background: var(--soft);
-    border-bottom: 1px solid var(--line);
-    font: 11px 'JetBrains Mono', monospace;
+    color: #94a3b8;
+    background: rgba(255,255,255,.045);
+    border-bottom: 1px solid rgba(148,163,184,.16);
+    font: 10px 'JetBrains Mono', monospace;
     letter-spacing: 1px;
 }
 
@@ -496,8 +482,8 @@ $models = [
 }
 
 #model-page .window-dots span {
-    width: 10px;
-    height: 10px;
+    width: 9px;
+    height: 9px;
     border-radius: 50%;
     background: #ff5f56;
 }
@@ -521,14 +507,13 @@ $models = [
     grid-column: 1 / -1;
     display: flex;
     justify-content: space-between;
-    color: var(--muted);
-    font: 11px 'JetBrains Mono', monospace;
+    color: #94a3b8;
+    font: 10px 'JetBrains Mono', monospace;
     margin-bottom: 5px;
 }
 
 #model-page .status-label {
-    color: var(--indigo);
-    font-weight: 700;
+    color: #7dd3fc;
 }
 
 #model-page .visual-model {
@@ -536,28 +521,27 @@ $models = [
     align-items: center;
     gap: 12px;
     min-width: 0;
-    padding: 18px 15px;
-    border-radius: 16px;
-    background: var(--surface);
-    border: 1px solid var(--line);
+    padding: 17px 14px;
+    border-radius: 14px;
+    background: rgba(255,255,255,.055);
+    border: 1px solid rgba(148,163,184,.13);
     transition: .3s ease;
 }
 
 #model-page .visual-model:hover {
-    transform: translateY(-4px);
-    border-color: #a5b4fc;
-    box-shadow: 0 14px 28px rgba(79,70,229,.13);
+    border-color: rgba(125,211,252,.4);
+    background: rgba(255,255,255,.09);
 }
 
 #model-page .visual-model-icon {
     display: grid;
     place-items: center;
-    width: 46px;
-    height: 46px;
+    width: 43px;
+    height: 43px;
     flex-shrink: 0;
-    border-radius: 13px;
-    background: linear-gradient(135deg, #e0f2fe, #e0e7ff);
-    font-size: 22px;
+    border-radius: 12px;
+    background: rgba(14,165,233,.13);
+    font-size: 21px;
 }
 
 #model-page .visual-model-info {
@@ -568,13 +552,13 @@ $models = [
 }
 
 #model-page .visual-model-info strong {
-    color: var(--ink);
-    font-size: 13px;
+    color: #f8fafc;
+    font-size: 12px;
 }
 
 #model-page .visual-model-info span {
-    color: var(--muted);
-    font-size: 11px;
+    color: #94a3b8;
+    font-size: 10px;
 }
 
 #model-page .model-indicator {
@@ -583,8 +567,8 @@ $models = [
     margin-left: auto;
     flex-shrink: 0;
     border-radius: 50%;
-    background: #10b981;
-    box-shadow: 0 0 0 4px #d1fae5;
+    background: #38bdf8;
+    box-shadow: 0 0 10px #38bdf8;
 }
 
 #model-page .visual-result {
@@ -595,14 +579,14 @@ $models = [
     gap: 20px;
     margin-top: 5px;
     padding: 15px 18px;
-    border-radius: 16px;
-    background: #eef2ff;
-    border: 1px solid #c7d2fe;
+    border-radius: 14px;
+    background: rgba(14,165,233,.10);
+    border: 1px solid rgba(56,189,248,.2);
 }
 
 #model-page .visual-result > span {
-    color: #4338ca;
-    font: 700 11px 'JetBrains Mono', monospace;
+    color: #7dd3fc;
+    font: 10px 'JetBrains Mono', monospace;
 }
 
 #model-page .visual-result > div {
@@ -614,34 +598,34 @@ $models = [
     min-width: 85px;
     text-align: center;
     padding: 9px 12px;
-    border-radius: 9px;
-    font-size: 11px;
+    border-radius: 8px;
+    font-size: 10px;
     font-weight: 800;
 }
 
 #model-page .class-low {
-    color: #be123c;
-    background: #ffe4e6;
+    color: #fda4af;
+    background: rgba(244,63,94,.13);
 }
 
 #model-page .class-middle {
-    color: #92400e;
-    background: #fef3c7;
+    color: #fcd34d;
+    background: rgba(245,158,11,.13);
 }
 
 #model-page .class-high {
-    color: #047857;
-    background: #d1fae5;
+    color: #6ee7b7;
+    background: rgba(16,185,129,.13);
 }
 
 /* MAIN SECTION */
 #model-page .model-section {
     padding: 100px 0;
     background:
-        radial-gradient(circle at 5% 12%, rgba(56,189,248,.10), transparent 25%),
-        radial-gradient(circle at 95% 50%, rgba(129,140,248,.11), transparent 27%),
-        var(--soft);
-    border-top: 1px solid var(--line);
+        radial-gradient(circle at 8% 10%, rgba(14,165,233,.13), transparent 28%),
+        radial-gradient(circle at 92% 55%, rgba(99,102,241,.12), transparent 30%),
+        linear-gradient(145deg,#101e49 0%,#142653 48%,#0d1a40 100%);
+    border-top: 1px solid rgba(125,211,252,.2);
 }
 
 #model-page .section-heading {
@@ -651,16 +635,16 @@ $models = [
 }
 
 #model-page .section-heading h2 {
-    color: var(--ink);
+    color: #f8fafc;
     font-size: clamp(28px, 4vw, 42px);
-    font-weight: 800;
+    font-weight: 900;
     margin: 20px 0 14px;
     letter-spacing: -.03em;
 }
 
 #model-page .section-heading p {
-    color: var(--text);
-    font-size: 15px;
+    color: #b8c7df;
+    font-size: 14px;
     line-height: 1.8;
     margin: 0;
 }
@@ -675,78 +659,86 @@ $models = [
 #model-page .model-card {
     position: relative;
     overflow: hidden;
-    padding: 30px 27px 27px;
+    padding: 27px;
     border-radius: 24px;
-    background: var(--surface);
-    border: 1px solid var(--line);
-    box-shadow: var(--shadow);
+    background: rgba(255,255,255,.065);
+    border: 1px solid rgba(148,190,255,.2);
+    box-shadow: 0 20px 55px rgba(0,0,0,.16);
+    transition: .3s ease;
 }
 
 #model-page .model-card::before {
     content: "";
     position: absolute;
-    inset: 0 0 auto;
-    height: 5px;
+    width: 180px;
+    height: 180px;
+    right: -100px;
+    top: -100px;
+    border-radius: 50%;
     background: var(--model-color);
+    filter: blur(80px);
+    opacity: .25;
 }
 
 #model-page .model-card:hover {
-    transform: translateY(-8px);
+    transform: translateY(-7px);
     border-color: var(--model-color);
-    box-shadow: var(--shadow-hover);
+    box-shadow: 0 20px 50px rgba(14,165,233,.12);
 }
 
 #model-page .card-top {
     display: flex;
     justify-content: space-between;
     align-items: center;
+    position: relative;
 }
 
 #model-page .model-icon {
     display: grid;
     place-items: center;
-    width: 58px;
-    height: 58px;
-    border-radius: 17px;
-    background: #eef2ff;
-    background: color-mix(in srgb, var(--model-color) 18%, white);
-    font-size: 28px;
+    width: 54px;
+    height: 54px;
+    border-radius: 15px;
+    background: rgba(14,165,233,.12);
+    border: 1px solid rgba(125,211,252,.2);
+    font-size: 26px;
 }
 
 #model-page .model-code {
-    padding: 7px 12px;
+    padding: 7px 11px;
     border-radius: 30px;
-    color: #3730a3;
-    color: color-mix(in srgb, var(--model-color) 45%, #172554);
-    background: #eef2ff;
-    background: color-mix(in srgb, var(--model-color) 14%, white);
-    font: 700 11px 'JetBrains Mono', monospace;
+    color: var(--model-color);
+    background: rgba(255,255,255,.06);
+    border: 1px solid rgba(148,163,184,.2);
+    font: 10px 'JetBrains Mono', monospace;
 }
 
 #model-page .model-card h3 {
-    color: var(--ink);
+    position: relative;
+    color: #f8fafc;
     font-size: 21px;
     font-weight: 800;
     margin: 25px 0 13px;
 }
 
 #model-page .model-description {
-    color: var(--text);
-    font-size: 13px;
-    line-height: 1.85;
-    min-height: 145px;
+    position: relative;
+    color: #bdcbe0;
+    font-size: 12px;
+    line-height: 1.9;
+    min-height: 115px;
     margin: 0;
 }
 
 #model-page .card-divider {
     height: 1px;
-    background: var(--line);
+    background: rgba(148,163,184,.18);
     margin: 22px 0;
 }
 
 #model-page .model-card h4 {
-    color: var(--ink);
-    font-size: 13px;
+    color: #f1f5f9;
+    font-size: 12px;
     font-weight: 800;
     margin: 0 0 14px;
 }
@@ -761,73 +753,62 @@ $models = [
     justify-content: space-between;
     align-items: center;
     gap: 10px;
-    padding: 12px 14px;
-    border-radius: 11px;
-    background: var(--soft);
-    border: 1px solid var(--line);
+    padding: 12px;
+    border-radius: 10px;
+    background: rgba(255,255,255,.055);
 }
 
 #model-page .parameter-item span {
-    color: var(--text);
-    font-size: 12px;
+    color: #aebed5;
+    font-size: 10px;
 }
 
 #model-page .parameter-item strong {
-    color: var(--indigo);
-    font: 700 13px 'JetBrains Mono', monospace;
+    color: #7dd3fc;
+    font: 12px 'JetBrains Mono', monospace;
 }
 
 #model-page .pros-cons {
     display: grid;
-    gap: 16px;
-}
-
-#model-page .pros-cons > div {
-    padding: 16px;
-    border-radius: 14px;
-    background: #ecfdf5;
-}
-
-#model-page .pros-cons > div + div {
-    background: #fff1f2;
+    gap: 20px;
 }
 
 #model-page .pros-cons h4 {
     margin-bottom: 10px;
-    font: 700 11px 'JetBrains Mono', monospace;
+    font: 10px 'JetBrains Mono', monospace;
     letter-spacing: .05em;
 }
 
 #model-page .advantage-title {
-    color: #047857 !important;
+    color: #6ee7b7 !important;
 }
 
 #model-page .limitation-title {
-    color: #be123c !important;
+    color: #fda4af !important;
 }
 
 #model-page .pros-cons ul {
     padding-left: 17px;
     margin: 0;
-    color: #334155;
-    font-size: 12px;
-    line-height: 1.75;
+    color: #b8c7df;
+    font-size: 11px;
+    line-height: 1.8;
 }
 
 #model-page .pros-cons li {
     margin-bottom: 6px;
 }
 
-/* PANELS */
+/* PREPROCESSING */
 #model-page .preprocessing-panel,
 #model-page .target-panel,
 #model-page .flow-panel {
     margin-top: 90px;
     padding: 45px;
     border-radius: 28px;
-    background: var(--surface);
-    border: 1px solid var(--line);
-    box-shadow: var(--shadow);
+    background: rgba(255,255,255,.065);
+    border: 1px solid rgba(148,190,255,.2);
+    box-shadow: 0 20px 55px rgba(0,0,0,.14);
 }
 
 #model-page .preprocessing-panel .section-heading,
@@ -846,48 +827,29 @@ $models = [
     position: relative;
     padding: 25px;
     border-radius: 18px;
-    background: var(--soft);
-    border: 1px solid var(--line);
-    transition: .3s ease;
-}
-
-#model-page .process-card:hover,
-#model-page .workflow-step:hover {
-    transform: translateY(-5px);
-    border-color: #a5b4fc;
-    background: #fff;
-    box-shadow: 0 16px 32px rgba(79,70,229,.12);
+    background: rgba(255,255,255,.055);
+    border: 1px solid rgba(148,190,255,.16);
 }
 
 #model-page .process-number {
-    position: absolute;
-    top: 14px;
-    right: 20px;
-    color: #c7d2fe;
-    font: 700 32px 'JetBrains Mono', monospace;
+    color: rgba(125,211,252,.45);
+    font: 12px 'JetBrains Mono', monospace;
 }
 
 #model-page .process-icon {
-    display: grid;
-    place-items: center;
-    width: 54px;
-    height: 54px;
-    margin-bottom: 20px;
-    border-radius: 15px;
-    background: #fff;
-    box-shadow: 0 8px 18px rgba(49,71,140,.11);
-    font-size: 26px;
+    font-size: 27px;
+    margin: 18px 0;
 }
 
 #model-page .process-card h3 {
-    color: var(--ink);
-    font-size: 16px;
+    color: #f8fafc;
+    font-size: 15px;
     margin: 0 0 10px;
 }
 
 #model-page .process-card p {
-    color: var(--text);
-    font-size: 13px;
+    color: #b8c7df;
+    font-size: 11px;
     line-height: 1.8;
     margin: 0;
 }
@@ -901,108 +863,103 @@ $models = [
 
 #model-page .target-item {
     text-align: center;
-    padding: 30px 18px;
+    padding: 28px 18px;
     border-radius: 18px;
     border: 1px solid transparent;
-    transition: .3s ease;
-}
-
-#model-page .target-item:hover {
-    transform: translateY(-5px);
-    box-shadow: 0 16px 32px rgba(49,71,140,.12);
 }
 
 #model-page .target-item > span {
-    font-size: 36px;
+    font-size: 32px;
 }
 
 #model-page .target-item h3 {
-    font-size: 20px;
-    font-weight: 800;
+    font-size: 19px;
+    font-weight: 900;
     margin: 13px 0 8px;
 }
 
 #model-page .target-item p {
-    font-size: 13px;
+    font-size: 11px;
     margin: 0;
     line-height: 1.7;
 }
 
 #model-page .target-item.low {
-    background: #fff1f2;
-    border-color: #fecdd3;
+    background: rgba(244,63,94,.10);
+    border-color: rgba(251,113,133,.3);
 }
 
-#model-page .target-item.low h3,
+#model-page .target-item.low h3 {
+    color: #fda4af;
+}
+
 #model-page .target-item.low p {
-    color: #9f1239;
+    color: #fecdd3;
 }
 
 #model-page .target-item.middle {
-    background: #fffbeb;
-    border-color: #fde68a;
+    background: rgba(245,158,11,.10);
+    border-color: rgba(251,191,36,.3);
 }
 
-#model-page .target-item.middle h3,
+#model-page .target-item.middle h3 {
+    color: #fcd34d;
+}
+
 #model-page .target-item.middle p {
-    color: #92400e;
+    color: #fde68a;
 }
 
 #model-page .target-item.high {
-    background: #ecfdf5;
-    border-color: #a7f3d0;
+    background: rgba(16,185,129,.10);
+    border-color: rgba(52,211,153,.3);
 }
 
-#model-page .target-item.high h3,
+#model-page .target-item.high h3 {
+    color: #6ee7b7;
+}
+
 #model-page .target-item.high p {
-    color: #065f46;
+    color: #a7f3d0;
 }
 
 /* WORKFLOW */
 #model-page .workflow {
     display: grid;
     grid-template-columns: 1fr auto 1fr auto 1fr auto 1fr;
-    align-items: stretch;
+    align-items: center;
     gap: 13px;
 }
 
 #model-page .workflow-step {
-    min-height: 165px;
+    min-height: 155px;
     padding: 20px 15px;
-    border-radius: 16px;
-    background: var(--soft);
-    border: 1px solid var(--line);
-    transition: .3s ease;
+    border-radius: 15px;
+    background: rgba(255,255,255,.055);
+    border: 1px solid rgba(148,190,255,.16);
 }
 
 #model-page .workflow-step > span {
-    display: inline-grid;
-    place-items: center;
-    width: 36px;
-    height: 36px;
-    border-radius: 50%;
-    color: #fff;
-    background: var(--gradient);
-    font: 700 11px 'JetBrains Mono', monospace;
+    color: #38bdf8;
+    font: 11px 'JetBrains Mono', monospace;
 }
 
 #model-page .workflow-step strong {
     display: block;
-    color: var(--ink);
-    font-size: 14px;
+    color: #f8fafc;
+    font-size: 12px;
     margin: 17px 0 8px;
 }
 
 #model-page .workflow-step p {
-    color: var(--text);
-    font-size: 12px;
+    color: #b8c7df;
+    font-size: 10px;
     line-height: 1.7;
     margin: 0;
 }
 
 #model-page .workflow-arrow {
-    align-self: center;
-    color: #818cf8;
+    color: #38bdf8;
     font-size: 22px;
 }
 
@@ -1044,11 +1001,11 @@ $models = [
     }
 
     #model-page .hero-content h1 {
-        font-size: clamp(2.6rem, 12vw, 4rem);
+        font-size: clamp(2.8rem, 12vw, 4rem);
     }
 
     #model-page .hero-content > p {
-        font-size: 14px;
+        font-size: 13px;
     }
 
     #model-page .visual-content {
@@ -1091,10 +1048,7 @@ $models = [
     }
 }
 
-/* =================================
-   PAGE ENTRY ANIMATION
-================================= */
-
+/* ANIMATION */
 @keyframes modelFadeUp {
     from {
         opacity: 0;
@@ -1117,14 +1071,9 @@ $models = [
     }
 }
 
-@keyframes modelPulse {
-    0% { box-shadow: 0 0 0 0 rgba(16,185,129,.55); }
-    70% { box-shadow: 0 0 0 8px rgba(16,185,129,0); }
-    100% { box-shadow: 0 0 0 0 rgba(16,185,129,0); }
-}
-
 #model-page .hero-content > * {
-    animation: modelFadeUp .8s ease backwards;
+    opacity: 0;
+    animation: modelFadeUp .8s ease forwards;
 }
 
 #model-page .hero-content .hero-badge {
@@ -1144,17 +1093,17 @@ $models = [
 }
 
 #model-page .hero-visual {
-    animation: modelZoomIn .9s ease .65s backwards;
+    opacity: 0;
+    animation: modelZoomIn .9s ease .65s forwards;
 }
 
 #model-page .section-heading {
     animation: modelFadeUp .8s ease both;
 }
 
-/* "backwards" agar efek hover kartu tetap berfungsi setelah animasi */
 #model-page .model-card {
-    animation: modelFadeUp .7s ease backwards;
-    transition: transform .3s ease, border-color .3s ease, box-shadow .3s ease;
+    opacity: 0;
+    animation: modelFadeUp .7s ease forwards;
 }
 
 #model-page .model-card:nth-child(1) {
@@ -1172,20 +1121,23 @@ $models = [
 #model-page .preprocessing-panel,
 #model-page .target-panel,
 #model-page .flow-panel {
-    animation: modelFadeUp .8s ease backwards;
+    animation: modelFadeUp .8s ease both;
 }
 
-/* Mengurangi animasi jika pengguna memilih reduced motion */
+#model-page .model-card {
+    transition: transform .3s ease, border-color .3s ease, box-shadow .3s ease;
+}
+
 @media (prefers-reduced-motion: reduce) {
     #model-page *,
     #model-page *::before,
     #model-page *::after {
         animation: none !important;
+        opacity: 1 !important;
         transform: none !important;
         transition: none !important;
     }
 }
-
 </style>
 
 <?php include 'components/footer.php'; ?>

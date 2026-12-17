@@ -236,18 +236,49 @@ tailwind.config = {
             </div>
 
             <!-- ALGORITHMS -->
-            <div class="content-panel rounded-[2rem] p-8 md:p-14 mb-16">
-                <div class="text-center mb-12">
-                    <span class="section-badge">🤖 Machine Learning</span>
-                    <h2 class="text-3xl md:text-4xl font-black mt-4 mb-4">Algoritma yang Digunakan</h2>
-                    <p class="section-description max-w-3xl mx-auto">Sistem menyediakan model klasifikasi untuk mempelajari pola pada data siswa dan menghasilkan prediksi performa akademik.</p>
-                </div>
-                <div class="grid md:grid-cols-3 gap-6">
-                    <div class="info-card p-6 rounded-2xl"><div class="text-3xl mb-3">🌳</div><h3 class="font-bold text-lg mb-3">Decision Tree</h3><p class="text-sm leading-relaxed m-0">Decision Tree membentuk struktur seperti pohon keputusan dengan membagi data berdasarkan atribut tertentu. Setiap percabangan membantu model menentukan kategori performa akademik siswa.</p></div>
-                    <div class="info-card p-6 rounded-2xl"><div class="text-3xl mb-3">📐</div><h3 class="font-bold text-lg mb-3">Support Vector Machine (SVM)</h3><p class="text-sm leading-relaxed m-0">SVM bekerja dengan mencari batas pemisah terbaik antar kelas berdasarkan karakteristik data. Model ini digunakan untuk mengklasifikasikan performa akademik siswa ke dalam kategori yang tersedia.</p></div>
-                    <div class="info-card p-6 rounded-2xl"><div class="text-3xl mb-3">👥</div><h3 class="font-bold text-lg mb-3">K-Nearest Neighbor (KNN)</h3><p class="text-sm leading-relaxed m-0">KNN menentukan hasil klasifikasi dengan membandingkan karakteristik data baru terhadap sejumlah data terdekat, kemudian menentukan kelas berdasarkan mayoritas tetangga terdekat.</p></div>
-                </div>
-            </div>
+            
+<!-- ALGORITHMS -->
+<div class="content-panel rounded-[2rem] p-8 md:p-14 mb-16">
+    <div class="text-center mb-12">
+        <span class="section-badge">🤖 Machine Learning</span>
+        <h2 class="text-3xl md:text-4xl font-black mt-4 mb-4">Algoritma yang Digunakan</h2>
+        <p class="section-description max-w-3xl mx-auto">
+            Sistem menyediakan tiga model klasifikasi untuk mempelajari pola pada data siswa dan menghasilkan prediksi performa akademik.
+        </p>
+    </div>
+
+    <div class="grid md:grid-cols-3 gap-6">
+
+        <!-- DECISION TREE -->
+        <div class="info-card p-6 rounded-2xl">
+            <div class="text-3xl mb-3">🌳</div>
+            <h3 class="font-bold text-lg mb-3">Decision Tree</h3>
+            <p class="text-sm leading-relaxed m-0">
+                Decision Tree membentuk struktur seperti pohon keputusan dengan membagi data berdasarkan atribut tertentu. Setiap percabangan membantu model menentukan kategori performa akademik siswa.
+            </p>
+        </div>
+
+        <!-- KNN -->
+        <div class="info-card p-6 rounded-2xl">
+            <div class="text-3xl mb-3">👥</div>
+            <h3 class="font-bold text-lg mb-3">K-Nearest Neighbor (KNN)</h3>
+            <p class="text-sm leading-relaxed m-0">
+                KNN menentukan hasil klasifikasi dengan membandingkan karakteristik data baru terhadap sejumlah data terdekat, kemudian menentukan kelas berdasarkan mayoritas tetangga terdekat.
+            </p>
+        </div>
+
+        <!-- NEURAL NETWORK -->
+        <div class="info-card p-6 rounded-2xl">
+            <div class="text-3xl mb-3">🧠</div>
+            <h3 class="font-bold text-lg mb-3">Neural Network (NN)</h3>
+            <p class="text-sm leading-relaxed m-0">
+                Neural Network menggunakan jaringan saraf tiruan untuk mempelajari pola hubungan antarfitur pada data siswa. Pola tersebut digunakan untuk mengklasifikasikan performa akademik ke dalam kategori Low, Middle, atau High.
+            </p>
+        </div>
+
+    </div>
+</div>
+
 
             <!-- STATISTICS -->
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-24">

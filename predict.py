@@ -11,7 +11,7 @@ MODEL_DIR = os.path.join(BASE_DIR, "models")
 MODEL_PATHS = {
     "DT": "Education_pipeline_DT.sav",
     "KNN": "Education_pipeline_KNN.sav",
-    "SVM": "Education_pipeline_SVM.sav"
+    "NN": "Education_pipeline_NN.sav"
 }
 
 
@@ -34,7 +34,7 @@ def predict_batch(model_code, file_path):
     model_code = model_code.upper()
 
     if model_code not in MODEL_PATHS:
-        raise ValueError("Model harus DT, KNN, atau SVM.")
+        raise ValueError("Model harus DT, KNN, atau NN.")
 
     model_path = os.path.join(MODEL_DIR, MODEL_PATHS[model_code])
 
